@@ -44,12 +44,7 @@ module.exports = function handler(req, res) {
       image: `${SITE}/og-gift.png`,
     };
     path = `/gift/${safeCode}`;
-    meta = {
-      title: "Leave me a gift message on Unmaskr",
-      description: "It stays locked until the big day. Send something kind.",
-      image: `${SITE}/og-gift.png`,
-    };
-    path = `/join-quiz/${safeCode}`;
+   
   }
 
   const url = `${SITE}${path}`;
