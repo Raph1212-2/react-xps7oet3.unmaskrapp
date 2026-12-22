@@ -45,9 +45,9 @@ module.exports = function handler(req, res) {
     };
     path = `/gift/${safeCode}`;
     meta = {
-      title: "Join a Quiz Clash on Unmaskr",
-      description: "Free trivia battle with your friends. Highest score wins.",
-      image: `${SITE}/og-games.png`,
+      title: "Leave me a gift message on Unmaskr",
+      description: "It stays locked until the big day. Send something kind.",
+      image: `${SITE}/og-gift.png`,
     };
     path = `/join-quiz/${safeCode}`;
   }
