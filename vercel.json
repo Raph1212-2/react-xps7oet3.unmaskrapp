@@ -1,9 +1,15 @@
 {
+  
   "rewrites": [
     {
       "source": "/join/:code",
       "has": [{ "type": "header", "key": "user-agent", "value": ".*(facebookexternalhit|Facebot|WhatsApp|Twitterbot|TelegramBot|Slackbot|Discordbot|LinkedInBot|Pinterest|Applebot|SkypeUriPreview).*" }],
       "destination": "/api/og?type=lobby&code=:code"
+    },
+    {
+      "source": "/gift/:code",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(facebookexternalhit|Facebot|WhatsApp|Twitterbot|TelegramBot|Slackbot|Discordbot|LinkedInBot|Pinterest|Applebot|SkypeUriPreview).*" }],
+      "destination": "/api/og?type=gift&code=:code"
     },
     {
       "source": "/join-quiz/:code",

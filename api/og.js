@@ -3,7 +3,7 @@ const SITE = "https://unmaskr.site";
 const RESERVED = [
   "landing", "signup", "login", "forgot", "terms", "privacy", "inbox", "send",
   "stats", "wallet", "games", "game-lobby", "game-quiz", "settings",
-  "customization", "join", "join-quiz",
+  "customization", "join", "join-quiz", "gifts", "gift",
 ];
 
 const esc = (s) =>
@@ -38,6 +38,13 @@ module.exports = function handler(req, res) {
     };
     path = `/join/${safeCode}`;
   } else if (type === "quiz" && safeCode) {
+  } else if (type === "gift" && safeCode) {
+    meta = {
+      title: "Leave me a gift message on Unmaskr",
+      description: "It stays locked until the big day. Send something kind.",
+      image: `${SITE}/og-gift.png`,
+    };
+    path = `/gift/${safeCode}`;
     meta = {
       title: "Join a Quiz Clash on Unmaskr",
       description: "Free trivia battle with your friends. Highest score wins.",

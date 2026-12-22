@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { supabase } from './supabaseClient';
+import { GiftBoxScreen, GiftSendScreen } from './GiftBox';
 // The share-image card needs a logo it can draw onto a canvas. It is built from
 // the same SVG mask used everywhere else (white version), so it can't be corrupted
 // the way the old embedded PNG could.
@@ -1599,6 +1600,11 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
             </button>
           </div>
         </div>
+        <div className="fadeUp" onClick={()=>goTo("gifts")} style={{background:"white",borderRadius:16,padding:"16px 18px",marginBottom:20,border:"1px solid rgba(0,0,0,0.08)",cursor:"pointer",display:"flex",alignItems:"center",gap:14}}>
+  <div style={{width:40,height:40,borderRadius:"50%",background:"#ff5c3a",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Icons.star s={18} c="white"/></div>
+  <div style={{flex:1}}><p style={{fontWeight:600,fontSize:"0.92rem",marginBottom:2}}>Gift Box</p><p style={{fontSize:"0.78rem",color:"#888"}}>Collect messages that stay locked until Christmas</p></div>
+  <Icons.chevron s={16} c="#ccc"/>
+</div>
         <div className="fadeUp1" style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:20}}>
           <div><h2 className="syne" style={{fontSize:"1.5rem",fontWeight:800}}>Your Messages</h2>{unread>0&&<p style={{fontSize:"0.83rem",color:"#ff5c3a",marginTop:2}}>{unread} unread</p>}</div>
           <span style={{fontSize:"0.83rem",color:"#aaa"}}>{messages.length} total</span>
@@ -3689,7 +3695,7 @@ const calcAge = (dobStr) => {
 
 // Screens that are NOT usernames — anything else in the URL path is treated
 // as someone's username and routes straight to the send-message page.
-const RESERVED_PATHS = ["landing","signup","login","forgot","terms","inbox","send","stats","wallet","games","game-lobby","game-quiz","settings","customization","join","join-quiz","privacy"];
+const RESERVED_PATHS = ["landing","signup","login","forgot","terms","inbox","send","stats","wallet","games","game-lobby","game-quiz","settings","customization","join","join-quiz","privacy","gifts","gift"];
 
 const getInitialRouteFromURL = () => {
   const path = window.location.pathname.replace(/^\/+|\/+$/g, ""); // strip leading/trailing slashes
@@ -3699,6 +3705,7 @@ const getInitialRouteFromURL = () => {
   // Game invite links: /join/CODE (Mystery Lobby) and /join-quiz/CODE (Quiz Clash)
   if (segment === "join" && parts[1]) return { screen: "game-lobby", params: { joinCode: parts[1] } };
   if (segment === "join-quiz" && parts[1]) return { screen: "game-quiz", params: { joinCode: parts[1] } };
+  if (segment === "gift" && parts[1]) return { screen: "gift-send", params: { code: parts[1] } };
   if (RESERVED_PATHS.includes(segment)) return { screen: segment, params: {} };
   // Anything else (e.g. "/temi") is treated as a username send-link
   return { screen: "send", params: { username: segment } };
@@ -3726,7 +3733,7 @@ export default function App() {
     setParams(p);
     window.scrollTo(0,0);
     // Keep the address bar in sync so links stay shareable/refreshable
-    const path = s==="landing" ? "/" : s==="send" && p.username ? `/${p.username}` : `/${s}`;
+    const path = s==="landing" ? "/" : s==="send" && p.username ? `/${p.username}` : s==="gift-send" && p.code ? `/gift/${p.code}` : `/${s}`;
     window.history.pushState({}, "", path);
   };
 
@@ -3884,6 +3891,8 @@ export default function App() {
     "game-quiz":   <GameQuiz goTo={goTo} frozen={platformSettings?.stake_win_frozen} joinCode={params?.joinCode} userId={session?.user?.id} userName={profile?.name||profile?.username}/>,
     settings:      <Settings goTo={goTo} customization={customization} setCustomization={setCustomization} currency={currency} profile={profile} userId={session?.user?.id} onLogout={handleLogout}/>,
     customization: <Customization goTo={goTo} customization={customization} setCustomization={setCustomization} userId={session?.user?.id}/>,
+    gifts: <GiftBoxScreen goTo={goTo} userId={session?.user?.id} ui={{Btn,Inp,Icons,AppNav,Modal,Tag}}/>,
+"gift-send": <GiftSendScreen goTo={goTo} code={params?.code} ui={{Btn,Inp,Icons,LogoFull}}/>,
   };
 
   return (
