@@ -34,7 +34,7 @@ module.exports = function handler(req, res) {
     meta = {
       title: "You're invited to a Mystery Lobby",
       description: "Think you know your friend best? Answer their questions and find out.",
-      image: `${SITE}/og-games.png`,
+      image: `${SITE}/og-gift.png`,
     };
     path = `/join/${safeCode}`;
   } else if (type === "quiz" && safeCode) {
