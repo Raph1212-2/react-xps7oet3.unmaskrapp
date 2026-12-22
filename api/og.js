@@ -34,10 +34,9 @@ module.exports = function handler(req, res) {
     meta = {
       title: "You're invited to a Mystery Lobby",
       description: "Think you know your friend best? Answer their questions and find out.",
-      image: `${SITE}/og-gift.png`,
+      image: `${SITE}/og-games.png`,
     };
     path = `/join/${safeCode}`;
-  } else if (type === "quiz" && safeCode) {
   } else if (type === "gift" && safeCode) {
     meta = {
       title: "Leave me a gift message on Unmaskr",
