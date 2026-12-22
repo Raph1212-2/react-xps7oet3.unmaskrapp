@@ -1,5 +1,20 @@
 {
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/join/:code",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(facebookexternalhit|Facebot|WhatsApp|Twitterbot|TelegramBot|Slackbot|Discordbot|LinkedInBot|Pinterest|Applebot|SkypeUriPreview).*" }],
+      "destination": "/api/og?type=lobby&code=:code"
+    },
+    {
+      "source": "/join-quiz/:code",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(facebookexternalhit|Facebot|WhatsApp|Twitterbot|TelegramBot|Slackbot|Discordbot|LinkedInBot|Pinterest|Applebot|SkypeUriPreview).*" }],
+      "destination": "/api/og?type=quiz&code=:code"
+    },
+    {
+      "source": "/:slug([A-Za-z0-9_-]+)",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(facebookexternalhit|Facebot|WhatsApp|Twitterbot|TelegramBot|Slackbot|Discordbot|LinkedInBot|Pinterest|Applebot|SkypeUriPreview).*" }],
+      "destination": "/api/og?type=user&slug=:slug"
+    },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }
