@@ -587,6 +587,17 @@ const TRIVIA_TOPICS = [
   {key:"geography",label:"Geography",icon:()=><Icons.globe s={16} c="#0ea5e9"/>},
   {key:"popculture",label:"Pop Culture",icon:()=><Icons.star s={16} c="#f43f5e"/>},
   {key:"relationships",label:"Relationships",icon:()=><Icons.react s={16} c="#ec4899"/>},
+  {key:"books",label:"Books",icon:()=><Icons.star s={16} c="#6366f1"/>},
+  {key:"theatre",label:"Theatre",icon:()=><Icons.star s={16} c="#6366f1"/>},
+  {key:"videogames",label:"Video Games",icon:()=><Icons.star s={16} c="#6366f1"/>},
+  {key:"boardgames",label:"Board Games",icon:()=><Icons.star s={16} c="#6366f1"/>},
+  {key:"maths",label:"Mathematics",icon:()=><Icons.star s={16} c="#6366f1"/>},
+  {key:"mythology",label:"Mythology",icon:()=><Icons.star s={16} c="#6366f1"/>},
+  {key:"art",label:"Art",icon:()=><Icons.star s={16} c="#6366f1"/>},
+  {key:"animals",label:"Animals",icon:()=><Icons.star s={16} c="#6366f1"/>},
+  {key:"vehicles",label:"Vehicles",icon:()=><Icons.star s={16} c="#6366f1"/>},
+  {key:"comics",label:"Comics",icon:()=><Icons.star s={16} c="#6366f1"/>},
+  {key:"anime",label:"Anime & Manga",icon:()=><Icons.star s={16} c="#6366f1"/>},
 ];
 
 // ALL_QUESTIONS now lives in ./triviaQuestions.js (imported at the top of this file) —
@@ -627,6 +638,44 @@ const getQuestions = async (topics, difficulty, count) => {
     }
   });
   return [...pool].sort(()=>Math.random()-0.5).slice(0, Math.min(count, pool.length));
+};
+
+// ── OPEN TRIVIA DATABASE (opentdb.com, CC BY-SA 4.0) ──────────────────────────
+// Topics not listed here use only our own question bank.
+const OTDB = { tech:[17,18,30], politics:[24], entertainment:[11,14], history:[23,9], sports:[21], music:[12], geography:[22], popculture:[26,32], books:[10], theatre:[13], videogames:[15], boardgames:[16], maths:[19], mythology:[20], art:[25], animals:[27], vehicles:[28], comics:[29], anime:[31] };
+const shuffled = a => [...a].sort(()=>Math.random()-0.5);
+
+const fetchOpenTrivia = async (categoryId, difficulty, amount) => {
+  const controller = new AbortController();
+  const timer = setTimeout(()=>controller.abort(), 6000);
+  try {
+    const level = difficulty==="mix" ? "" : `&difficulty=${difficulty}`;
+    const res = await fetch(`https://opentdb.com/api.php?amount=${amount}&category=${categoryId}${level}&type=multiple&encode=url3986`, { signal: controller.signal });
+    const data = await res.json();
+    return (data.results||[]).map(r => {
+      const correct = decodeURIComponent(r.correct_answer);
+      const options = shuffled([correct, ...r.incorrect_answers.map(decodeURIComponent)]);
+      return { q: decodeURIComponent(r.question), options, correctIndex: options.indexOf(correct) };
+    });
+  } catch (e) { return []; }
+  finally { clearTimeout(timer); }
+};
+
+// Up to 3 categories per game, spaced out because the service allows one request every 5 seconds.
+const buildQuiz = async (topics, difficulty, count) => {
+  const local = await getQuestions(topics, difficulty, count);
+  const keys = topics.length ? topics : Object.keys(OTDB);
+  const cats = shuffled(keys.flatMap(k => OTDB[k]||[])).slice(0,3);
+  if (!cats.length) return local;
+  const need = local.length ? Math.ceil(count/2) : count;
+  const per = Math.ceil(need/cats.length);
+  let online = [];
+  for (let i=0; i<cats.length; i++) {
+    if (i>0) await new Promise(r=>setTimeout(r,5200));
+    online = online.concat(await fetchOpenTrivia(cats[i], difficulty, per));
+  }
+  online = online.slice(0,need);
+  return shuffled([...online, ...local.slice(0, count-online.length)]);
 };
 
 const THEMES = [
@@ -2965,9 +3014,13 @@ const GameQuiz = ({ goTo, frozen=false, joinCode, userId, userName }) => {
 
   const startGame = async () => {
     if (players.length < 2) { setError("Need at least 2 players to start"); return; }
-    const qs = await getQuestions(selectedTopics.length?selectedTopics:(session.topics||[]), difficulty||session.difficulty, questionCount||session.question_count);
+    if (loading) return;
+    setError(""); setLoading(true);
+    const qs = await buildQuiz(selectedTopics.length?selectedTopics:(session.topics||[]), difficulty||session.difficulty, questionCount||session.question_count);
+    if (!qs.length) { setLoading(false); setError("Couldn't load questions for these topics. Try again in a few seconds."); return; }
     await supabase.from("game_sessions").update({ status:"playing", questions: qs, current_question:0 }).eq("id", session.id);
     setMyQuestions(qs);
+    setLoading(false);
     setPhase("playing");
   };
 
@@ -3098,6 +3151,7 @@ const GameQuiz = ({ goTo, frozen=false, joinCode, userId, userName }) => {
         <Btn onClick={createLobby} style={{width:"100%",padding:"15px"}} disabled={loading}>
           <Icons.share s={18} c="white"/>{loading?"Creating...":"Create Lobby & Invite"}
         </Btn>
+        <p style={{fontSize:"0.72rem",color:"#aaa",textAlign:"center",marginTop:12}}>Some questions come from <a href="https://opentdb.com" target="_blank" rel="noreferrer" style={{color:"inherit"}}>Open Trivia Database</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer" style={{color:"inherit"}}>CC BY-SA 4.0</a>).</p>
       </div>
     </div>
   );
@@ -3135,7 +3189,7 @@ const GameQuiz = ({ goTo, frozen=false, joinCode, userId, userName }) => {
           </div>
           {error && <p style={{color:"#ef4444",fontSize:"0.85rem",marginBottom:12,textAlign:"center"}}>{error}</p>}
           {isHost ? (
-            <Btn onClick={startGame} style={{width:"100%",padding:"15px"}}><Icons.trophy s={18} c="white"/>Start Game</Btn>
+            <Btn onClick={startGame} disabled={loading} style={{width:"100%",padding:"15px"}}><Icons.trophy s={18} c="white"/>{loading?"Loading questions...":"Start Game"}</Btn>
           ) : (
             <p style={{textAlign:"center",color:"#888",fontSize:"0.85rem"}}>Waiting for the host to start the game...</p>
           )}
