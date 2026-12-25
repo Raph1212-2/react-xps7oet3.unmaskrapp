@@ -1030,7 +1030,7 @@ const Landing = ({ goTo }) => {
       </div>
       <footer style={{padding:"32px",display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:16,borderTop:"1px solid rgba(0,0,0,0.08)",fontSize:"0.83rem",color:"#888"}}>
         <div style={{display:"flex",alignItems:"center",gap:8}}><LogoFull height={22}/></div>
-        <div style={{display:"flex",gap:22}}>{["Privacy","Terms","Safety","Contact"].map(l=><span key={l} style={{cursor:"pointer"}} onClick={()=>goTo(l==="Privacy"?"privacy":"terms")}>{l}</span>)}</div>
+        <div style={{display:"flex",gap:22}}>{["Help","Privacy","Terms"].map(l=><span key={l} style={{cursor:"pointer"}} onClick={()=>goTo(l.toLowerCase())}>{l}</span>)}</div>
         <span>© 2026 Unmaskr Limited. All rights reserved.</span>
       </footer>
     </div>
@@ -3550,24 +3550,6 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
   );
 
 
-  if(sec==="help") return (
-    <SubPage title="Help & FAQ" onBack={()=>setSec(null)}>
-      {[
-        {q:"Is Unmaskr really anonymous?",a:"Yes. Senders are completely anonymous. Hints are based on general data they voluntarily share — never their exact identity. If a sender doesn't share a piece of info, that hint is shown for free."},
-        {q:"How do I earn from hints?",a:"When someone pays to see a hint on your message, 50% goes to your wallet automatically. Withdraw anytime — balances never expire."},
-        {q:"What if a withdrawal fails?",a:"If a withdrawal fails for any technical reason, the full amount is automatically returned to your wallet within 10 minutes."},
-        {q:"How does Quiz Clash work?",a:"Everyone answers the same trivia questions, picked from the topics and difficulty the host chooses. Highest score wins — it's free to play, just for bragging rights."},
-        {q:"What happens in a tie in Quiz Clash?",a:"Tied players share the win — you can always start a rematch among just the tied players to settle it."},
-        {q:"How do I contact support?",a:"Go to Settings → Contact Support. We typically reply within 24 hours at support@unmaskr.site."},
-      ].map((item,i)=>(
-        <div key={i} style={{background:"white",borderRadius:16,padding:"20px",marginBottom:12,border:"1px solid rgba(0,0,0,0.07)"}}>
-          <p style={{fontWeight:600,marginBottom:8,fontSize:"0.95rem"}}>{item.q}</p>
-          <p style={{color:"#666",fontSize:"0.88rem",lineHeight:1.7,fontWeight:300}}>{item.a}</p>
-        </div>
-      ))}
-    </SubPage>
-  );
-
   if(sec==="contact") return (
     <SubPage title="Contact Support" onBack={()=>setSec(null)}>
       <div style={{textAlign:"center",marginBottom:32}}>
@@ -3685,7 +3667,7 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
 
         <div className="fadeUp1" style={{display:"flex",flexDirection:"column",gap:8}}>
           {sections.map(s=>(
-            <button key={s.key} className="srow" onClick={()=>setSec(s.key)} style={{display:"flex",alignItems:"center",gap:14,padding:"16px 18px",borderRadius:14,border:"1px solid rgba(0,0,0,0.07)",background:"white",cursor:"pointer",textAlign:"left",transition:"background 0.15s",width:"100%"}}>
+            <button key={s.key} className="srow" onClick={()=>s.key==="help"?goTo("help"):setSec(s.key)} style={{display:"flex",alignItems:"center",gap:14,padding:"16px 18px",borderRadius:14,border:"1px solid rgba(0,0,0,0.07)",background:"white",cursor:"pointer",textAlign:"left",transition:"background 0.15s",width:"100%"}}>
               <span style={{width:28,display:"flex",justifyContent:"center"}}>{s.icon}</span>
               <div style={{flex:1}}>
                 <p style={{fontWeight:500,fontSize:"0.92rem",marginBottom:2}}>{s.label}</p>
@@ -3703,6 +3685,89 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
     </div>
   );
 };
+// ── HELP ───────────────────────────────────────────────────────────────────────
+const GUIDE = [
+  ["Create your account","Tap Sign up. Use your real full name, because it must match your bank account when you withdraw."],
+  ["Share your link","Copy it from your inbox and post it on your WhatsApp status, Instagram or anywhere friends will see it."],
+  ["Read your messages","Open a message to react, reply, share it as an image or report it."],
+  ["Try a hint","Unlock a clue about who sent a message. Top up your wallet first."],
+  ["Explore more","Create a Gift Box, or play Mystery Lobby and Quiz Clash with friends."],
+];
+const FAQS = {
+  "Getting started": [
+    ["What is Unmaskr?","A place to receive anonymous messages through your own link, collect gift messages and play games with friends."],
+    ["Do I need an account to send a message?","No. Open someone's link, type your message, accept the terms and send."],
+    ["Who can join?","You must be at least 16. If you're under 18, a parent or guardian must agree."],
+    ["How do I add Unmaskr to my home screen?","iPhone: open the site in Safari, tap Share, then Add to Home Screen. Android: open it in Chrome, tap the menu, then Add to Home screen."],
+  ],
+  "Messages and hints": [
+    ["Will they know I sent it?","Your identity is never shown. They may buy vague hints based on details you shared or saved on your profile."],
+    ["What does a hint cost?","The price shows before you pay, currently from ₦100 to ₦200. If the sender didn't share that detail, it's free."],
+    ["Are hints accurate?","Not always. Senders without an account type their own details, so treat hints as fun, not proof."],
+    ["Can I earn from messages I send?","Yes. If you send while logged in and a hint is bought, you get 50% of the price."],
+    ["How do I report a message?","Open it and tap Report."],
+  ],
+  "Wallet": [
+    ["How do I top up?","Go to Wallet, then Top up. The minimum is ₦100. Send the exact amount shown within 30 minutes. A 1.5% payment fee is added."],
+    ["My top-up hasn't arrived.","Wait a few minutes, then contact support with the amount and time."],
+    ["How do I withdraw?","Go to Wallet, then Withdraw. The minimum is ₦1,000. Bank withdrawals have a ₦50 charge and are reviewed before payment."],
+    ["Does my balance expire?","No."],
+  ],
+  "Gift Box and games": [
+    ["What is a Gift Box?","A link where people leave messages that stay locked until the date you choose."],
+    ["Can I open it early?","No. It opens on the date you picked."],
+    ["How do games work?","Create a lobby and share the link. Both games are free and have no money prizes."],
+  ],
+  "Account": [
+    ["I forgot my password.","On the login screen, tap Forgot password."],
+    ["I didn't get a code.","Check spam, wait a minute and resend. If you already have an account, log in instead."],
+    ["How do I delete my account?","Go to Settings, then Privacy & Safety. Your wallet must be empty."],
+    ["How do I contact support?","Logged in: Settings, then Contact Support. Or email support@unmaskr.site."],
+  ],
+};
+
+const Help = ({ goTo, userId }) => {
+  const [q,setQ] = useState("");
+  const term = q.trim().toLowerCase();
+  const groups = Object.entries(FAQS).map(([g,list])=>[g,list.filter(([a,b])=>(a+" "+b).toLowerCase().includes(term))]).filter(([,list])=>list.length);
+  const card = {background:"white",border:"1px solid rgba(0,0,0,0.08)",borderRadius:14,padding:"14px 16px",marginBottom:8};
+  return (
+    <SubPage title="Help" onBack={()=>goTo(userId?"inbox":"landing")}>
+      <Inp placeholder="Search questions" value={q} onChange={e=>setQ(e.target.value)} style={{marginBottom:24}}/>
+      {!term && <>
+        <h2 className="syne" style={{fontSize:"1.2rem",marginBottom:12}}>New here? Start with these</h2>
+        {GUIDE.map(([t,d],i)=>(
+          <div key={t} style={card}>
+            <p style={{fontWeight:600,marginBottom:4}}>{i+1}. {t}</p>
+            <p style={{fontSize:"0.86rem",color:"#666",lineHeight:1.6}}>{d}</p>
+          </div>
+        ))}
+      </>}
+      {groups.map(([g,list])=>(
+        <div key={g} style={{marginTop:24}}>
+          <h2 className="syne" style={{fontSize:"1.1rem",marginBottom:10}}>{g}</h2>
+          {list.map(([a,b])=>(
+            <details key={a} style={card}>
+              <summary style={{fontWeight:600,fontSize:"0.9rem",cursor:"pointer"}}>{a}</summary>
+              <p style={{fontSize:"0.86rem",color:"#666",lineHeight:1.7,marginTop:8}}>{b}</p>
+            </details>
+          ))}
+        </div>
+      ))}
+      {!groups.length && <p style={{color:"#888"}}>No answer found. Email support@unmaskr.site.</p>}
+    </SubPage>
+  );
+};
+
+// Home screen icon: points the page at our manifest and icon
+const setHomeIcon = () => {
+  document.querySelectorAll('link[rel="manifest"],link[rel="apple-touch-icon"]').forEach(l=>l.remove());
+  [["manifest","/unmaskr.webmanifest"],["apple-touch-icon","/apple-touch-icon.png"]].forEach(([rel,href])=>{
+    const l=document.createElement("link"); l.rel=rel; l.href=href; document.head.appendChild(l);
+  });
+};
+setHomeIcon();
+
 // ── APP ROUTER ─────────────────────────────────────────────────────────────────
 const calcAge = (dobStr) => {
   if(!dobStr) return null;
@@ -3717,7 +3782,7 @@ const calcAge = (dobStr) => {
 
 // Screens that are NOT usernames — anything else in the URL path is treated
 // as someone's username and routes straight to the send-message page.
-const RESERVED_PATHS = ["landing","signup","login","forgot","terms","inbox","send","stats","wallet","games","game-lobby","game-quiz","settings","customization","join","join-quiz","privacy","gifts","gift"];
+const RESERVED_PATHS = ["landing","signup","login","forgot","terms","inbox","send","stats","wallet","games","game-lobby","game-quiz","settings","customization","join","join-quiz","privacy","gifts","gift","help"];
 
 const getInitialRouteFromURL = () => {
   const path = window.location.pathname.replace(/^\/+|\/+$/g, ""); // strip leading/trailing slashes
@@ -3899,6 +3964,7 @@ export default function App() {
 
   const screens = {
     landing:       <Landing goTo={goTo}/>,
+    help:          <Help goTo={goTo} userId={session?.user?.id}/>,
     signup:        <Signup goTo={goTo} onSignupComplete={onSignupComplete} signupsDisabled={platformSettings?.new_signups_enabled===false}/>,
     login:         <Login goTo={goTo}/>,
     forgot:        <ForgotPassword goTo={goTo}/>,
