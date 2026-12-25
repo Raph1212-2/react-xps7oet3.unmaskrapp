@@ -645,23 +645,49 @@ const getQuestions = async (topics, difficulty, count) => {
 const OTDB = { tech:[17,18,30], politics:[24], entertainment:[11,14], history:[23,9], sports:[21], music:[12], geography:[22], popculture:[26,32], books:[10], theatre:[13], videogames:[15], boardgames:[16], maths:[19], mythology:[20], art:[25], animals:[27], vehicles:[28], comics:[29], anime:[31] };
 const shuffled = a => [...a].sort(()=>Math.random()-0.5);
 
-const fetchOpenTrivia = async (categoryId, difficulty, amount) => {
+// Every call to the service goes through here, at least 5 seconds apart.
+let otdbLastCall = 0;
+const otdbGet = async (path) => {
+  const wait = otdbLastCall + 5200 - Date.now();
+  if (wait > 0) await new Promise(r=>setTimeout(r,wait));
+  otdbLastCall = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(()=>controller.abort(), 6000);
   try {
-    const level = difficulty==="mix" ? "" : `&difficulty=${difficulty}`;
-    const res = await fetch(`https://opentdb.com/api.php?amount=${amount}&category=${categoryId}${level}&type=multiple&encode=url3986`, { signal: controller.signal });
-    const data = await res.json();
-    return (data.results||[]).map(r => {
-      const correct = decodeURIComponent(r.correct_answer);
-      const options = shuffled([correct, ...r.incorrect_answers.map(decodeURIComponent)]);
-      return { q: decodeURIComponent(r.question), options, correctIndex: options.indexOf(correct) };
-    });
-  } catch (e) { return []; }
+    const res = await fetch(`https://opentdb.com/${path}`, { signal: controller.signal });
+    return await res.json();
+  } catch (e) { return null; }
   finally { clearTimeout(timer); }
 };
 
-// Up to 3 categories per game, spaced out because the service allows one request every 5 seconds.
+// The session token stops this device getting the same online question twice.
+let otdbToken = null;
+const saveToken = (t) => { otdbToken = t; try { localStorage.setItem("unmaskr_otdb_token", t); } catch (e) {} };
+const getOtdbToken = async () => {
+  if (!otdbToken) { try { otdbToken = localStorage.getItem("unmaskr_otdb_token"); } catch (e) {} }
+  if (!otdbToken) { const d = await otdbGet("api_token.php?command=request"); if (d?.token) saveToken(d.token); }
+  return otdbToken;
+};
+
+const fetchOpenTrivia = async (categoryId, difficulty, amount) => {
+  const level = difficulty==="mix" ? "" : `&difficulty=${difficulty}`;
+  const ask = async () => {
+    const token = await getOtdbToken();
+    return otdbGet(`api.php?amount=${amount}&category=${categoryId}${level}&type=multiple&encode=url3986${token?`&token=${token}`:""}`);
+  };
+  let data = await ask();
+  if (data?.response_code === 3) { saveToken(""); data = await ask(); }        // token expired: get a new one
+  else if (data?.response_code === 4) {                                        // all used up: start over
+    await otdbGet(`api_token.php?command=reset&token=${otdbToken}`); data = await ask();
+  }
+  return (data?.results||[]).map(r => {
+    const correct = decodeURIComponent(r.correct_answer);
+    const options = shuffled([correct, ...r.incorrect_answers.map(decodeURIComponent)]);
+    return { q: decodeURIComponent(r.question), options, correctIndex: options.indexOf(correct) };
+  });
+};
+
+// Up to 3 categories per game.
 const buildQuiz = async (topics, difficulty, count) => {
   const local = await getQuestions(topics, difficulty, count);
   const keys = topics.length ? topics : Object.keys(OTDB);
@@ -670,10 +696,7 @@ const buildQuiz = async (topics, difficulty, count) => {
   const need = local.length ? Math.ceil(count/2) : count;
   const per = Math.ceil(need/cats.length);
   let online = [];
-  for (let i=0; i<cats.length; i++) {
-    if (i>0) await new Promise(r=>setTimeout(r,5200));
-    online = online.concat(await fetchOpenTrivia(cats[i], difficulty, per));
-  }
+  for (const cat of cats) online = online.concat(await fetchOpenTrivia(cat, difficulty, per));
   online = online.slice(0,need);
   return shuffled([...online, ...local.slice(0, count-online.length)]);
 };
