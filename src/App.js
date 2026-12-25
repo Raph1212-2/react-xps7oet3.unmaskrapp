@@ -1106,6 +1106,12 @@ const Signup = ({ goTo, onSignupComplete, signupsDisabled }) => {
       return;
     }
 
+    if (data.user?.identities?.length === 0) {
+      setSignupError("This email already has an account. Log in instead, or use Forgot password.");
+      setLoading(false);
+      return;
+    }
+
     if (data.session) {
       // No email confirmation required — already fully signed in, so the
       // profile can be saved right now (auth.uid() resolves correctly).
@@ -1853,6 +1859,10 @@ const SendPage = ({ goTo, params, receiverCurrency, userId, profile }) => {
     if (honeypot) { setSent(true); return; }
     setSendErr("");
     const filtered = filterText(msg.trim(), isMinor);
+    if (!recipientProfile?.id && username !== "demo") {
+      setSendErr("Couldn't send yet. Check your connection and try again. If it keeps happening, refresh the page.");
+      return;
+    }
     if (recipientProfile?.id) {
       const { error } = await supabase.from("messages").insert({
         recipient_id: recipientProfile.id,
@@ -1873,18 +1883,30 @@ const SendPage = ({ goTo, params, receiverCurrency, userId, profile }) => {
   };
 
   if(showTermsRead) return <Terms goTo={goTo} fromSend onAccept={v=>{setTermsAccepted(v);setShowTermsRead(false);}}/>;
-  if(sent) return (
-    <div style={{minHeight:"100vh",background:bgColor,color:pageText,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"40px 24px",textAlign:"center"}}>
-      <div className="popIn" style={{maxWidth:380}}>
-        <div style={{width:72,height:72,borderRadius:"50%",background:theme.accent,display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 20px"}}><Icons.check s={32} c="white"/></div>
-        <h2 className="syne" style={{fontSize:"2rem",fontWeight:800,marginBottom:12}}>Message sent!</h2>
-        <p style={{color:"#888",fontSize:"0.95rem",lineHeight:1.7,marginBottom:32,fontWeight:300}}>Your anonymous message has been delivered. They'll never know it was you.</p>
-        {(loggedIn?profile.email:senderEmail)&&<p style={{fontSize:"0.83rem",color:"#888",marginBottom:16,padding:"12px 14px",background:"rgba(128,128,128,0.15)",borderRadius:10}}>We'll email <strong>{loggedIn?profile.email:senderEmail}</strong> if {username} replies.</p>}
-        <Btn onClick={()=>goTo("signup")} style={{width:"100%",padding:"15px",background:theme.accent}}>Create your own Unmaskr link</Btn>
-        <p style={{marginTop:16,fontSize:"0.85rem",color:"#aaa",cursor:"pointer"}} onClick={()=>setSent(false)}>Send another</p>
+  if(sent) {
+    const outline = {width:"100%",justifyContent:"center",marginTop:12,color:pageText,borderColor:darkBg?"rgba(255,255,255,0.4)":"rgba(0,0,0,0.2)"};
+    const main = {width:"100%",justifyContent:"center",padding:"15px",background:theme.accent};
+    return (
+      <div style={{minHeight:"100vh",background:bgColor,color:pageText,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"40px 24px",textAlign:"center"}}>
+        <div className="popIn" style={{maxWidth:380,width:"100%"}}>
+          <div style={{width:72,height:72,borderRadius:"50%",background:theme.accent,display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 20px"}}><Icons.check s={32} c="white"/></div>
+          <h2 className="syne" style={{fontSize:"2rem",fontWeight:800,marginBottom:12}}>Message sent!</h2>
+          <p style={{color:"#888",fontSize:"0.95rem",lineHeight:1.7,marginBottom:32,fontWeight:300}}>Your anonymous message has been delivered. They'll never know it was you.</p>
+          {(loggedIn?profile.email:senderEmail)&&<p style={{fontSize:"0.83rem",color:"#888",marginBottom:16,padding:"12px 14px",background:"rgba(128,128,128,0.15)",borderRadius:10}}>We'll email <strong>{loggedIn?profile.email:senderEmail}</strong> if {username} replies.</p>}
+          {userId ? (
+            <Btn onClick={()=>goTo("inbox")} style={main}>Back to home</Btn>
+          ) : (
+            <>
+              <Btn onClick={()=>goTo("signup")} style={main}>Sign up</Btn>
+              <Btn outline onClick={()=>goTo("login")} style={outline}>Sign in</Btn>
+              <Btn outline onClick={()=>goTo("landing")} style={outline}>Back to home</Btn>
+            </>
+          )}
+          <p style={{marginTop:16,fontSize:"0.85rem",color:"#aaa",cursor:"pointer"}} onClick={()=>{setSent(false);setMsg("");}}>Send another</p>
+        </div>
       </div>
-    </div>
-  );
+    );
+  }
 
   return (
     <div style={{minHeight:"100vh",background:bgColor,color:pageText}}>
@@ -3892,7 +3914,7 @@ export default function App() {
     settings:      <Settings goTo={goTo} customization={customization} setCustomization={setCustomization} currency={currency} profile={profile} userId={session?.user?.id} onLogout={handleLogout}/>,
     customization: <Customization goTo={goTo} customization={customization} setCustomization={setCustomization} userId={session?.user?.id}/>,
     gifts: <GiftBoxScreen goTo={goTo} userId={session?.user?.id} ui={{Btn,Inp,Icons,AppNav,Modal,Tag}}/>,
-"gift-send": <GiftSendScreen goTo={goTo} code={params?.code} ui={{Btn,Inp,Icons,LogoFull}}/>,
+"gift-send": <GiftSendScreen goTo={goTo} code={params?.code} userId={session?.user?.id} ui={{Btn,Inp,Icons,LogoFull}}/>,
   };
 
   return (
