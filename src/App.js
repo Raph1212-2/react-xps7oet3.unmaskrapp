@@ -1947,7 +1947,7 @@ const SendPage = ({ goTo, params, receiverCurrency, userId, profile }) => {
         sender_device_token: getGuestToken(),
       });
       if (error) {
-        setSendErr(error.message?.includes("rate_limited") ? "You're sending messages a little too fast — please wait a bit and try again." : "Something went wrong sending your message. Please try again.");
+        setSendErr(error.message?.includes("messages_off") ? `@${username} isn't accepting messages right now.` : error.message?.includes("rate_limited") ? "You're sending messages a little too fast — please wait a bit and try again." : "Something went wrong sending your message. Please try again.");
         return;
       }
     }
@@ -3432,7 +3432,21 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
   const [uploadingPhoto,setUploadingPhoto] = useState(false);
   const [photoErr,setPhotoErr] = useState("");
   const fileInputRef = useRef(null);
-  const [toggles,setToggles] = useState({messages:true,discover:true,filter:true,emailNotif:false,newMsg:true,gameInvite:true,hintNotif:false,updates:false});
+  const [acceptMsgs,setAcceptMsgs] = useState(null);   // null until loaded
+  const [switchErr,setSwitchErr] = useState("");
+  useEffect(() => {
+    if (!userId) return;
+    supabase.from("profiles").select("accept_messages").eq("id", userId).single().then(({ data, error }) => {
+      if (error) setSwitchErr("Couldn't load this setting."); else setAcceptMsgs(data.accept_messages);
+    });
+  }, [userId]);
+  const toggleMessages = async () => {
+    if (acceptMsgs === null) return;
+    const next = !acceptMsgs;
+    setAcceptMsgs(next); setSwitchErr("");
+    const { error } = await supabase.from("profiles").update({ accept_messages: next }).eq("id", userId);
+    if (error) { setAcceptMsgs(!next); setSwitchErr("Couldn't save. Please try again."); }
+  };
   const [contactSubject,setContactSubject] = useState("Payment issue");
   const [contactMessage,setContactMessage] = useState("");
   const [contactSubmitting,setContactSubmitting] = useState(false);
@@ -3537,7 +3551,6 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
   const sections = [
     {key:"help",icon:<Icons.help s={18} c="#555"/>,label:"Help & FAQ",desc:"Common questions answered"},
     {key:"contact",icon:<Icons.chat s={18} c="#555"/>,label:"Contact Support",desc:"Get help from our team"},
-    {key:"notifications",icon:<Icons.bell s={18} c="#555"/>,label:"Notifications",desc:"Manage alerts and emails"},
     {key:"privacy",icon:<Icons.shield s={18} c="#555"/>,label:"Privacy & Safety",desc:"Block users, message filters"},
     {key:"terms",icon:<Icons.doc s={18} c="#555"/>,label:"Terms & Privacy",desc:"Read our policies"},
     {key:"account",icon:<Icons.mail s={18} c="#555"/>,label:"Account Details",desc:"Change email address"},
@@ -3672,38 +3685,16 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
 
   if(sec==="privacy") return (
     <SubPage title="Privacy & Safety" onBack={()=>setSec(null)}>
-      {[
-        {k:"messages",l:"Allow anonymous messages",d:"Turn off to stop new messages"},
-        {k:"discover",l:"Show in discover",d:"Let others find your profile"},
-        {k:"filter",l:"Filter offensive messages",d:"Auto-hide harmful messages"},
-        {k:"emailNotif",l:"Email notifications",d:"Get notified by email"},
-      ].map(item=>(
-        <div key={item.k} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"18px 0",borderBottom:"1px solid rgba(0,0,0,0.06)"}}>
-          <div><p style={{fontWeight:500,marginBottom:4,fontSize:"0.92rem"}}>{item.l}</p><p style={{fontSize:"0.8rem",color:"#aaa"}}>{item.d}</p></div>
-          <Tog on={toggles[item.k]} onToggle={()=>setToggles(t=>({...t,[item.k]:!t[item.k]}))}/>
-        </div>
-      ))}
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:14,padding:"18px 0",borderBottom:"1px solid rgba(0,0,0,0.06)"}}>
+        <div><p style={{fontWeight:500,marginBottom:4,fontSize:"0.92rem"}}>Allow anonymous messages</p><p style={{fontSize:"0.8rem",color:"#aaa"}}>{acceptMsgs===false?"Off: nobody can send you new messages":"Turn off to stop new messages"}</p></div>
+        <Tog on={acceptMsgs===true} onToggle={toggleMessages}/>
+      </div>
+      {switchErr && <p style={{fontSize:"0.8rem",color:"#ef4444",marginTop:10}}>{switchErr}</p>}
       <div onClick={()=>!deleting&&deleteAccount()} style={{marginTop:32,padding:"14px 16px",borderRadius:12,border:"1px solid rgba(239,68,68,0.2)",background:"#fff5f5",cursor:deleting?"default":"pointer",textAlign:"center",display:"flex",alignItems:"center",justifyContent:"center",gap:8,opacity:deleting?0.6:1}}>
         <Icons.logout s={16} c="#ef4444"/><p style={{color:"#ef4444",fontWeight:600,fontSize:"0.9rem"}}>{deleting?"Deleting...":"Delete my account"}</p>
       </div>
       {deleteErr && <p style={{fontSize:"0.8rem",color:"#ef4444",textAlign:"center",marginTop:10,lineHeight:1.5}}>{deleteErr}</p>}
       <p style={{fontSize:"0.72rem",color:"#aaa",textAlign:"center",marginTop:8,lineHeight:1.5}}>Deletes your personal details and received messages. Your wallet must be empty first.</p>
-    </SubPage>
-  );
-
-  if(sec==="notifications") return (
-    <SubPage title="Notifications" onBack={()=>setSec(null)}>
-      {[
-        {k:"newMsg",l:"New messages",d:"When someone sends you a message"},
-        {k:"gameInvite",l:"Game invites",d:"When a friend invites you to a game"},
-        {k:"hintNotif",l:"Hint purchased",d:"When someone buys a hint on your message"},
-        {k:"updates",l:"Platform updates",d:"News and announcements"},
-      ].map(item=>(
-        <div key={item.k} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"18px 0",borderBottom:"1px solid rgba(0,0,0,0.06)"}}>
-          <div><p style={{fontWeight:500,marginBottom:4,fontSize:"0.92rem"}}>{item.l}</p><p style={{fontSize:"0.8rem",color:"#aaa"}}>{item.d}</p></div>
-          <Tog on={toggles[item.k]} onToggle={()=>setToggles(t=>({...t,[item.k]:!t[item.k]}))}/>
-        </div>
-      ))}
     </SubPage>
   );
 
