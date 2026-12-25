@@ -264,7 +264,7 @@ export function GiftBoxScreen({ goTo, userId, ui }) {
 }
 
 // ── SEND SCREEN (public link /gift/CODE): leave a gift ──────────────────────
-export function GiftSendScreen({ goTo, code, ui }) {
+export function GiftSendScreen({ goTo, code, ui, userId }) {
   const { Btn, Inp, Icons, LogoFull } = ui;
   const now = useNow();
   const [box, setBox] = useState(null);
@@ -330,6 +330,7 @@ export function GiftSendScreen({ goTo, code, ui }) {
   );
 
   const opened = !box.accepting || new Date(box.unlock_at).getTime() <= now;
+  const wide = { width: "100%", justifyContent: "center", padding: "15px" };
 
   if (sent) return shell(
     <div className="popIn" style={{ textAlign: "center" }}>
@@ -338,7 +339,15 @@ export function GiftSendScreen({ goTo, code, ui }) {
       <p style={{ color: "#888", lineHeight: 1.7, marginBottom: 28, fontWeight: 300 }}>
         @{box.owner_username} can open it on {fmtDate(box.unlock_at)}. Not a minute sooner.
       </p>
-      <Btn onClick={() => goTo("signup")} style={{ width: "100%", padding: "15px" }}>Make your own gift box</Btn>
+      {userId ? (
+        <Btn onClick={() => goTo("inbox")} style={wide}>Back to home</Btn>
+      ) : (
+        <>
+          <Btn onClick={() => goTo("signup")} style={wide}>Sign up</Btn>
+          <Btn outline onClick={() => goTo("login")} style={{ ...wide, marginTop: 10 }}>Sign in</Btn>
+          <Btn outline onClick={() => goTo("landing")} style={{ ...wide, marginTop: 10 }}>Back to home</Btn>
+        </>
+      )}
       <p style={{ marginTop: 16, fontSize: "0.85rem", color: "#aaa", cursor: "pointer" }} onClick={() => { setSent(false); setMsg(""); }}>Send another</p>
     </div>
   );
