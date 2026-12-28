@@ -132,6 +132,15 @@ const GlobalStyles = () => (
     ::-webkit-scrollbar{width:5px;}
     ::-webkit-scrollbar-thumb{background:#ddd;border-radius:3px;}
     @media(max-width:768px){nav{padding:14px 16px!important;}input,textarea,select{font-size:16px!important;}}
+    @keyframes shimmer{from{background-position:100% 0;}to{background-position:-100% 0;}}
+    @keyframes spin{to{transform:rotate(360deg);}}
+    .sk{background:linear-gradient(90deg,#ecebe7 25%,#f8f7f4 45%,#ecebe7 65%);background-size:300% 100%;animation:shimmer 1.4s linear infinite;}
+    .spin{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,0.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;}
+    .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}
+    .tap{min-height:44px;min-width:38px;}
+    button:focus-visible,a:focus-visible,summary:focus-visible,[role="button"]:focus-visible,[role="switch"]:focus-visible{outline:3px solid #ff5c3a!important;outline-offset:2px;}
+    input:focus-visible,textarea:focus-visible,select:focus-visible{box-shadow:0 0 0 3px rgba(255,92,58,0.35);}
+    @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important;}.sk{animation:none!important;}}
     @media(max-width:480px){h1{font-size:clamp(2rem,8vw,3rem)!important;}}
   `}</style>
 );
@@ -145,31 +154,40 @@ const Btn = ({ children, onClick, style={}, disabled, outline }) => (
   }}>{children}</button>
 );
 const Inp = ({ placeholder, type="text", value, onChange, style={} }) => (
-  <input type={type} placeholder={placeholder} value={value} onChange={onChange} style={{
+  <input type={type} placeholder={placeholder} aria-label={placeholder} value={value} onChange={onChange} style={{
     width:"100%",padding:"14px 18px",borderRadius:14,
     border:"1.5px solid rgba(0,0,0,0.12)",background:"#fafaf8",
     fontSize:"0.95rem",transition:"border-color 0.2s",...style
   }}/>
 );
 const BackBtn = ({ onClick }) => (
-  <button onClick={onClick} style={{background:"none",border:"none",cursor:"pointer",padding:"6px",display:"flex",alignItems:"center",justifyContent:"center",borderRadius:8,transition:"background 0.15s"}} className="tab-btn">
+  <button onClick={onClick} aria-label="Go back" style={{background:"none",border:"none",cursor:"pointer",padding:"10px",display:"flex",alignItems:"center",justifyContent:"center",borderRadius:8,transition:"background 0.15s"}} className="tab-btn tap">
     <Icons.back s={20} c="#555"/>
   </button>
 );
-const Modal = ({ children, onClose }) => (
-  <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.5)",zIndex:300,display:"flex",alignItems:"flex-end",justifyContent:"center"}} onClick={onClose}>
-    <div className="slideUp" style={{background:"white",borderRadius:"24px 24px 0 0",padding:"32px 28px",width:"100%",maxWidth:560,maxHeight:"90vh",overflowY:"auto"}} onClick={e=>e.stopPropagation()}>
-      <div style={{width:40,height:4,borderRadius:2,background:"#e0e0e0",margin:"0 auto 24px"}}/>
-      {children}
+const Modal = ({ children, onClose }) => {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape" && onClose) onClose(); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.5)",zIndex:300,display:"flex",alignItems:"flex-end",justifyContent:"center"}} onClick={onClose}>
+      <div role="dialog" aria-modal="true" className="slideUp" style={{background:"white",borderRadius:"24px 24px 0 0",padding:"32px 28px",width:"100%",maxWidth:560,maxHeight:"90vh",overflowY:"auto"}} onClick={e=>e.stopPropagation()}>
+        <div style={{width:40,height:4,borderRadius:2,background:"#e0e0e0",margin:"0 auto 24px"}}/>
+        {children}
+      </div>
     </div>
-  </div>
+  );
+};
+const Tog = ({ on, onToggle, label }) => (
+  <button type="button" role="switch" aria-checked={!!on} aria-label={label||"Toggle"} onClick={onToggle} style={{background:"none",border:"none",padding:"10px 0",cursor:"pointer",flexShrink:0}}>
+    <span style={{display:"block",width:44,height:24,borderRadius:50,background:on?"#0e0e0e":"#ddd",position:"relative",transition:"background 0.2s"}}>
+      <span style={{display:"block",width:18,height:18,borderRadius:"50%",background:"white",position:"absolute",top:3,left:on?23:3,transition:"left 0.2s"}}/>
+    </span>
+  </button>
 );
-const Tog = ({ on, onToggle }) => (
-  <div onClick={onToggle} style={{width:44,height:24,borderRadius:50,background:on?"#0e0e0e":"#ddd",position:"relative",cursor:"pointer",flexShrink:0,transition:"background 0.2s"}}>
-    <div style={{width:18,height:18,borderRadius:"50%",background:"white",position:"absolute",top:3,left:on?23:3,transition:"left 0.2s"}}/>
-  </div>
-);
-const Tag = ({ text }) => <p style={{fontSize:"0.72rem",fontWeight:600,letterSpacing:"0.12em",textTransform:"uppercase",color:"#ff5c3a",marginBottom:14}}>{text}</p>;
+const Tag = ({ text }) => <p style={{fontSize:"0.72rem",fontWeight:600,letterSpacing:"0.12em",textTransform:"uppercase",color:"#c93a18",marginBottom:14}}>{text}</p>;
 
 // Defined here at module level (not inside Settings) on purpose — a component
 // defined inside another component's body gets recreated on every render of
@@ -186,6 +204,18 @@ const SubPage = ({title,onBack,children}) => (
   </div>
 );
 
+const Sk = ({ w="100%", h=14, r=10, style={} }) => <div className="sk" aria-hidden="true" style={{ width:w, height:h, borderRadius:r, ...style }}/>;
+const MessageSkeleton = () => (
+  <div role="status" style={{display:"flex",flexDirection:"column",gap:10}}>
+    <span className="sr-only">Loading your messages</span>
+    {[0,1,2,3].map(i=>(
+      <div key={i} style={{background:"white",borderRadius:16,padding:"18px 20px",border:"1px solid rgba(0,0,0,0.07)",display:"flex",gap:14,alignItems:"flex-start"}}>
+        <Sk w={40} h={40} r={20}/>
+        <div style={{flex:1}}><Sk w="30%" h={11} style={{marginBottom:10}}/><Sk w={i%2?"88%":"68%"} h={14}/></div>
+      </div>
+    ))}
+  </div>
+);
 const Avatar = ({ size=36, bg="#0e0e0e", iconColor="white", iconSize }) => (
   <div style={{width:size,height:size,borderRadius:"50%",background:bg,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
     <Icons.user s={iconSize||Math.round(size*0.5)} c={iconColor}/>
@@ -249,7 +279,7 @@ const NotificationBell = ({ userId, goTo }) => {
 
   return (
     <div style={{position:"relative"}}>
-      <button className="tab-btn" onClick={togglePanel} style={{padding:"8px",borderRadius:10,border:"none",background:"transparent",cursor:"pointer",position:"relative",display:"flex",alignItems:"center",justifyContent:"center"}}>
+      <button className="tab-btn tap" onClick={togglePanel} aria-label={`Notifications${unread>0?`, ${unread} unread`:""}`} aria-expanded={open} style={{padding:"8px",borderRadius:10,border:"none",background:"transparent",cursor:"pointer",position:"relative",display:"flex",alignItems:"center",justifyContent:"center"}}>
         <Icons.bell s={20} c="#555"/>
         {unread>0 && <span style={{position:"absolute",top:5,right:5,width:8,height:8,borderRadius:"50%",background:"#ff5c3a"}}/>}
       </button>
@@ -258,7 +288,7 @@ const NotificationBell = ({ userId, goTo }) => {
           <div style={{position:"fixed",inset:0,zIndex:190}} onClick={()=>setOpen(false)}/>
           <div style={{position:"absolute",top:"100%",right:0,marginTop:8,width:320,maxWidth:"85vw",maxHeight:420,overflowY:"auto",background:"white",borderRadius:16,boxShadow:"0 12px 40px rgba(0,0,0,0.15)",zIndex:200,border:"1px solid rgba(0,0,0,0.07)"}}>
             <div style={{padding:"14px 16px",borderBottom:"1px solid rgba(0,0,0,0.06)"}}><p className="syne" style={{fontWeight:700,fontSize:"0.9rem"}}>Notifications</p></div>
-            {loading && <p style={{padding:"20px",textAlign:"center",color:"#767676",fontSize:"0.85rem"}}>Loading...</p>}
+            {loading && <div role="status">{[0,1,2].map(i=>(<div key={i} style={{padding:"14px 16px",display:"flex",gap:10}}><Sk w={32} h={32} r={16}/><div style={{flex:1}}><Sk w="55%" h={12} style={{marginBottom:8}}/><Sk w="90%" h={11}/></div></div>))}<span className="sr-only">Loading notifications</span></div>}
             {!loading && notifs.length===0 && <p style={{padding:"20px",textAlign:"center",color:"#767676",fontSize:"0.85rem"}}>No notifications yet.</p>}
             {notifs.map(n=>{
               const NIcon = NOTIF_ICONS[n.type] || Icons.bell;
@@ -295,7 +325,7 @@ const AppNav = ({ goTo, active, userId }) => (
       ].map(({k,I,label})=>(
         <React.Fragment key={k}>
           {k==="settings" && <NotificationBell userId={userId} goTo={goTo}/>}
-          <button className="tab-btn" onClick={()=>goTo(k)} title={label} style={{padding:"8px",borderRadius:10,border:"none",background:active===k?"#0e0e0e":"transparent",color:active===k?"white":"#555",cursor:"pointer",transition:"all 0.2s",display:"flex",alignItems:"center",justifyContent:"center"}}>
+          <button className="tab-btn tap" onClick={()=>goTo(k)} title={label} aria-label={label} aria-current={active===k?"page":undefined} style={{padding:"8px",borderRadius:10,border:"none",background:active===k?"#0e0e0e":"transparent",color:active===k?"white":"#555",cursor:"pointer",transition:"all 0.2s",display:"flex",alignItems:"center",justifyContent:"center"}}>
             <I s={20} c={active===k?"white":"#555"}/>
           </button>
         </React.Fragment>
@@ -1001,13 +1031,13 @@ const ShareModal = ({ message, ownerName, onClose }) => {
 // ── EMOJI PICKER ───────────────────────────────────────────────────────────────
 const EmojiPicker = ({ onPick, onClose }) => (
   <div style={{position:"absolute",bottom:"100%",left:0,background:"white",borderRadius:14,padding:"12px",boxShadow:"0 8px 30px rgba(0,0,0,0.15)",display:"flex",gap:8,flexWrap:"wrap",width:240,zIndex:50,marginBottom:8}}>
-    {EMOJIS.map(e=>(<button key={e} onClick={()=>{onPick(e);onClose();}} style={{fontSize:"1.4rem",background:"none",border:"none",cursor:"pointer",padding:"4px",borderRadius:8,transition:"transform 0.15s"}}>{e}</button>))}
+    {EMOJIS.map(e=>(<button key={e} aria-label={`React with ${e}`} onClick={()=>{onPick(e);onClose();}} style={{fontSize:"1.4rem",background:"none",border:"none",cursor:"pointer",padding:"4px",borderRadius:8,transition:"transform 0.15s"}}>{e}</button>))}
   </div>
 );
 // ── LANDING ────────────────────────────────────────────────────────────────────
 const Landing = ({ goTo }) => {
   const [vis,setVis] = useState(0);
-  const msgs = [{t:"You always make people feel seen",tm:"just now"},{t:"Honestly you inspire me more than you know",tm:"2m ago"},{t:"I wish I had your energy",tm:"5m ago"}];
+  const msgs = [{t:"I’ve always admired how you carry yourself",tm:"just now"},{t:"You owe me gist 👀",tm:"2m ago"},{t:"Your laugh makes my whole day",tm:"5m ago"}];
   useEffect(()=>{const tm=setInterval(()=>setVis(v=>Math.min(v+1,msgs.length)),700);return()=>clearInterval(tm);},[]);
   return (
     <div style={{background:"#fafaf8",color:"#0e0e0e"}}>
@@ -1024,15 +1054,15 @@ const Landing = ({ goTo }) => {
         <div style={{position:"absolute",top:"55%",right:"5%",opacity:0.04}} className="float2"><LogoMask size={130}/></div>
         <div style={{position:"relative",zIndex:1}}>
           <div className="fadeUp" style={{display:"inline-flex",alignItems:"center",gap:8,background:"#f0efec",border:"1px solid rgba(0,0,0,0.1)",borderRadius:100,padding:"6px 16px",fontSize:"0.78rem",fontWeight:500,color:"#888",marginBottom:28}}>
-            <span style={{width:7,height:7,borderRadius:"50%",background:"#ff5c3a",display:"inline-block"}}/>Anonymous messages, reimagined
+            <span style={{width:7,height:7,borderRadius:"50%",background:"#ff5c3a",display:"inline-block"}}/>Free to start. No names attached.
           </div>
           <h1 className="syne fadeUp1" style={{fontSize:"clamp(2.6rem,7vw,5rem)",fontWeight:800,lineHeight:1.05,letterSpacing:"-0.03em",maxWidth:740}}>
             What do people <span style={{position:"relative",display:"inline-block"}}>really<span style={{position:"absolute",bottom:4,left:0,right:0,height:7,background:"#ffcd3c",borderRadius:3,zIndex:-1}}/></span><br/>think about you?
           </h1>
-          <p className="fadeUp2" style={{fontSize:"1.05rem",color:"#666",lineHeight:1.75,maxWidth:440,margin:"24px auto 0",fontWeight:300}}>Share your Unmaskr link, receive honest anonymous messages, and play fun games with friends.</p>
+          <p className="fadeUp2" style={{fontSize:"1.05rem",color:"#666",lineHeight:1.75,maxWidth:440,margin:"24px auto 0",fontWeight:300}}>Get your own link, post it on your status, and read what people say when they don’t have to sign their name.</p>
           <div className="fadeUp3" style={{display:"flex",gap:12,justifyContent:"center",marginTop:40,flexWrap:"wrap"}}>
-            <Btn onClick={()=>goTo("signup")} style={{padding:"15px 34px",fontSize:"0.95rem"}}>Create your link — it's free</Btn>
-            <Btn outline onClick={()=>goTo("send",{username:"demo"})} style={{padding:"15px 34px",fontSize:"0.95rem"}}>See how it works</Btn>
+            <Btn onClick={()=>goTo("signup")} style={{padding:"15px 34px",fontSize:"0.95rem"}}>Get my link, it’s free</Btn>
+            <Btn outline onClick={()=>goTo("send",{username:"demo"})} style={{padding:"15px 34px",fontSize:"0.95rem"}}>See a sample page</Btn>
           </div>
           <div style={{marginTop:44,display:"flex",flexDirection:"column",gap:10,maxWidth:400,margin:"44px auto 0"}}>
             {msgs.slice(0,vis).map((m,i)=>(
@@ -1045,15 +1075,15 @@ const Landing = ({ goTo }) => {
         </div>
       </section>
       <div style={{display:"flex",justifyContent:"center",gap:40,flexWrap:"wrap",padding:"56px 24px",borderTop:"1px solid rgba(0,0,0,0.07)",borderBottom:"1px solid rgba(0,0,0,0.07)"}}>
-        {[["100%","Anonymous senders"],["Free","To get started"],["2","Games to play"],["24/7","Share your link anywhere"]].map(([n,l])=>(
+        {[["60 sec","to set up your link"],["₦100","is where hints start"],["50%","of hint sales go to senders with an account"],["2","free games to play"]].map(([n,l])=>(
           <div key={l} style={{textAlign:"center"}}><div className="syne" style={{fontSize:"2.3rem",fontWeight:800}}>{n}</div><div style={{fontSize:"0.83rem",color:"#888",marginTop:4}}>{l}</div></div>
         ))}
       </div>
       <div style={{padding:"90px 32px",maxWidth:1080,margin:"0 auto"}}>
         <Tag text="How it works"/>
-        <h2 className="syne" style={{fontSize:"clamp(1.9rem,4vw,2.9rem)",fontWeight:800,letterSpacing:"-0.02em",lineHeight:1.1,maxWidth:420}}>Three simple steps</h2>
+        <h2 className="syne" style={{fontSize:"clamp(1.9rem,4vw,2.9rem)",fontWeight:800,letterSpacing:"-0.02em",lineHeight:1.1,maxWidth:420}}>Live in about a minute</h2>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(230px,1fr))",gap:20,marginTop:56}}>
-          {[{n:"01",icon:<Icons.copy s={22} c="white"/>,t:"Create your link",d:"Sign up and get your unique Unmaskr link in seconds."},{n:"02",icon:<Icons.share s={22} c="white"/>,t:"Share it everywhere",d:"Post on Instagram, WhatsApp, Twitter — let people send you honest messages."},{n:"03",icon:<Icons.chat s={22} c="white"/>,t:"Receive & explore",d:"Read messages, react, reply, buy hints and play games with friends."}].map(s=>(
+          {[{n:"01",icon:<Icons.copy s={22} c="white"/>,t:"Claim your link",d:"Pick a username and your page goes live at unmaskr.site/yourname."},{n:"02",icon:<Icons.share s={22} c="white"/>,t:"Post it where your people are",d:"Add it to your WhatsApp status or Instagram bio. Anyone can write to you without making an account."},{n:"03",icon:<Icons.chat s={22} c="white"/>,t:"Read, react, reply",d:"Messages land in your inbox. React, reply, share one as an image, or unlock a hint."}].map(s=>(
             <div key={s.n} style={{background:"#f3f2ef",borderRadius:18,padding:"32px 28px",position:"relative",overflow:"hidden"}}>
               <div className="syne" style={{position:"absolute",top:14,right:18,fontSize:"3.8rem",fontWeight:800,color:"rgba(0,0,0,0.06)",lineHeight:1}}>{s.n}</div>
               <div style={{width:46,height:46,borderRadius:13,background:"#0e0e0e",display:"flex",alignItems:"center",justifyContent:"center",marginBottom:18}}>{s.icon}</div>
@@ -1065,27 +1095,28 @@ const Landing = ({ goTo }) => {
       </div>
       <div style={{padding:"90px 32px",background:"#0e0e0e",color:"white"}}>
         <div style={{maxWidth:1080,margin:"0 auto"}}>
-          <p style={{fontSize:"0.72rem",fontWeight:600,letterSpacing:"0.12em",textTransform:"uppercase",color:"#ffcd3c",marginBottom:14}}>The hint system</p>
+          <p style={{fontSize:"0.72rem",fontWeight:600,letterSpacing:"0.12em",textTransform:"uppercase",color:"#ffcd3c",marginBottom:14}}>Hints</p>
           <h2 className="syne" style={{fontSize:"clamp(1.9rem,4vw,2.9rem)",fontWeight:800,letterSpacing:"-0.02em",lineHeight:1.1,maxWidth:500}}>Curious who sent it?<br/>Get a <span style={{color:"#ffcd3c"}}>hint.</span></h2>
+          <p style={{marginTop:18,maxWidth:520,color:"rgba(255,255,255,0.7)",fontSize:"1rem",lineHeight:1.7,fontWeight:300}}>A hint is a vague clue, like an age range or one letter of a name. Never an identity. If the sender didn’t share that detail, the hint is free.</p>
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:16,marginTop:48}}>
-            {ALL_HINTS.slice(0,4).map((h,i)=>(
-              <div key={h.key} className="hint-hover" style={{border:`1px solid ${i===1?"#ffcd3c":"rgba(255,255,255,0.1)"}`,background:i===1?"rgba(255,205,60,0.05)":"transparent",borderRadius:16,padding:"24px 20px",transition:"all 0.2s"}}>
+            {[["Name Hint","This person’s name starts with the letter “T”."],["Age Hint","This person may be between 22 and 25 years old."],["Birth Period Hint","This person may be born between March and May."],["Gender Hint","This sender may identify as female."]].map(([label,example],i)=>(
+              <div key={label} className="hint-hover" style={{border:`1px solid ${i===1?"#ffcd3c":"rgba(255,255,255,0.1)"}`,background:i===1?"rgba(255,205,60,0.05)":"transparent",borderRadius:16,padding:"24px 20px",transition:"all 0.2s"}}>
                 <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
                   <Icons.lock s={16} c="#ffcd3c"/>
-                  <span style={{fontSize:"0.75rem",fontWeight:700,color:"#ffcd3c",textTransform:"uppercase",letterSpacing:"0.06em"}}>Hint</span>
+                  <span style={{fontSize:"0.75rem",fontWeight:700,color:"#ffcd3c",textTransform:"uppercase",letterSpacing:"0.06em"}}>Example</span>
                 </div>
-                <h3 className="syne" style={{fontSize:"0.95rem",fontWeight:700,marginBottom:8,color:"white"}}>{h.label}</h3>
-                <p style={{fontSize:"0.8rem",color:"rgba(255,255,255,0.4)",fontStyle:"italic"}}>"{h.result("...")}"</p>
+                <h3 className="syne" style={{fontSize:"0.95rem",fontWeight:700,marginBottom:8,color:"white"}}>{label}</h3>
+                <p style={{fontSize:"0.85rem",color:"rgba(255,255,255,0.7)",lineHeight:1.55}}>{example}</p>
               </div>
             ))}
           </div>
         </div>
       </div>
       <div style={{padding:"90px 32px",maxWidth:1080,margin:"0 auto"}}>
-        <Tag text="Games"/>
-        <h2 className="syne" style={{fontSize:"clamp(1.9rem,4vw,2.9rem)",fontWeight:800,letterSpacing:"-0.02em",lineHeight:1.1,maxWidth:500}}>Play with friends</h2>
+        <Tag text="More to do"/>
+        <h2 className="syne" style={{fontSize:"clamp(1.9rem,4vw,2.9rem)",fontWeight:800,letterSpacing:"-0.02em",lineHeight:1.1,maxWidth:500}}>Games and surprises</h2>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:20,marginTop:48}}>
-          {[{icon:<LogoMask size={32}/>,t:"Mystery Lobby",d:"Host shares a link. Players pick preferences. Guess what others picked or get eliminated!",b:"For everyone",bc:"#0e0e0e",c:"#f0efec"},{icon:<Icons.trophy size={32} color="#ffcd3c"/>,t:"Quiz Clash",d:"Trivia questions across any topic and difficulty you pick. Highest score wins — bragging rights only.",b:"For everyone",bc:"#0e0e0e",c:"#0e0e0e"}].map(g=>(
+          {[{icon:<LogoMask size={32}/>,t:"Mystery Lobby",d:"You write the questions, your friends answer. See who knows you best.",b:"Free",bc:"#0e0e0e",c:"#f0efec"},{icon:<Icons.trophy size={32} color="#ffcd3c"/>,t:"Quiz Clash",d:"Pick topics, difficulty and length. Everyone answers the same questions and the highest score wins.",b:"Free",bc:"#0e0e0e",c:"#0e0e0e"},{icon:<Icons.star s={30} c="#ffcd3c"/>,t:"Gift Box",d:"Friends leave messages that stay locked until the date you pick: Christmas, New Year or your birthday.",b:"Free",bc:"#0e0e0e",c:"#f0efec"}].map(g=>(
             <div key={g.t} className="game-card" style={{background:g.c,borderRadius:20,padding:"32px 28px",transition:"all 0.2s",cursor:"pointer",border:g.c==="#0e0e0e"?"none":"1px solid rgba(0,0,0,0.06)"}} onClick={()=>goTo("signup")}>
               <div style={{width:56,height:56,borderRadius:16,background:g.bc==="#0e0e0e"?"#0e0e0e":"rgba(255,255,255,0.1)",display:"flex",alignItems:"center",justifyContent:"center",marginBottom:16}}>{g.icon}</div>
               <div style={{display:"inline-block",background:g.bc,color:"white",fontSize:"0.7rem",fontWeight:700,padding:"4px 12px",borderRadius:50,marginBottom:14}}>{g.b}</div>
@@ -1096,13 +1127,13 @@ const Landing = ({ goTo }) => {
         </div>
       </div>
       <div style={{padding:"90px 32px",textAlign:"center",background:"#f3f2ef"}}>
-        <h2 className="syne" style={{fontSize:"clamp(2rem,5vw,3.6rem)",fontWeight:800,letterSpacing:"-0.03em",lineHeight:1.1,maxWidth:560,margin:"0 auto"}}>Ready to find out what people really think?</h2>
-        <p style={{margin:"20px auto 0",maxWidth:380,color:"#666",fontSize:"0.98rem",fontWeight:300,lineHeight:1.7}}>Create your link in under a minute and find out.</p>
-        <Btn onClick={()=>goTo("signup")} style={{marginTop:36,padding:"16px 38px",fontSize:"1rem"}}>Create your free link</Btn>
+        <h2 className="syne" style={{fontSize:"clamp(2rem,5vw,3.6rem)",fontWeight:800,letterSpacing:"-0.03em",lineHeight:1.1,maxWidth:560,margin:"0 auto"}}>Your link is a minute away.</h2>
+        <p style={{margin:"20px auto 0",maxWidth:380,color:"#666",fontSize:"0.98rem",fontWeight:300,lineHeight:1.7}}>Free to create. Post it anywhere and see who responds.</p>
+        <Btn onClick={()=>goTo("signup")} style={{marginTop:36,padding:"16px 38px",fontSize:"1rem"}}>Get my link</Btn>
       </div>
       <footer style={{padding:"32px",display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:16,borderTop:"1px solid rgba(0,0,0,0.08)",fontSize:"0.83rem",color:"#888"}}>
         <div style={{display:"flex",alignItems:"center",gap:8}}><LogoFull height={22}/></div>
-        <div style={{display:"flex",gap:22}}>{["Help","Privacy","Terms"].map(l=><span key={l} style={{cursor:"pointer"}} onClick={()=>goTo(l.toLowerCase())}>{l}</span>)}</div>
+        <div style={{display:"flex",gap:22}}>{["Help","Privacy","Terms"].map(l=><a key={l} href={`/${l.toLowerCase()}`} onClick={e=>{e.preventDefault();goTo(l.toLowerCase());}} style={{cursor:"pointer",color:"inherit",textDecoration:"none"}}>{l}</a>)}</div>
         <span>© 2026 Unmaskr Limited. All rights reserved.</span>
       </footer>
     </div>
@@ -1251,7 +1282,7 @@ const Signup = ({ goTo, onSignupComplete, signupsDisabled }) => {
         <h2 className="syne" style={{fontSize:"1.6rem",fontWeight:800,marginBottom:8}}>Check your email</h2>
         <p style={{color:"#888",fontSize:"0.9rem",marginBottom:28,fontWeight:300}}>We sent a 6-digit code to <strong>{form.email}</strong></p>
         <Inp placeholder="Enter 6-digit code" value={otpCode} onChange={e=>setOtpCode(e.target.value)}/>
-        {otpError && <p style={{color:"#ef4444",fontSize:"0.82rem",marginTop:10}}>{otpError}</p>}
+        {otpError && <p role="alert" style={{color:"#ef4444",fontSize:"0.82rem",marginTop:10}}>{otpError}</p>}
         <Btn onClick={verifyCode} style={{width:"100%",marginTop:16}} disabled={!otpCode.trim()||verifying}>{verifying?"Verifying...":"Verify & continue"}</Btn>
         <p style={{textAlign:"center",marginTop:14,fontSize:"0.85rem",color:"#767676"}}>Didn't get it? {resendCooldown>0 ? <span style={{color:"#8a8a8a"}}>Resend in {String(Math.floor(resendCooldown/60)).padStart(1,"0")}:{String(resendCooldown%60).padStart(2,"0")}</span> : <span style={{color:"#ff5c3a",cursor:"pointer"}} onClick={resendCode}>Resend</span>}</p>
         {resendMsg && <p style={{fontSize:"0.78rem",color:"#888",marginTop:6}}>{resendMsg}</p>}
@@ -1343,7 +1374,7 @@ const Signup = ({ goTo, onSignupComplete, signupsDisabled }) => {
             </div>
             {form.username && (()=>{ const ok=unameStatus==="ok", bad=["short","taken","reserved"].includes(unameStatus); const msg={short:"Use at least 3 characters.",taken:"That username is taken. Try another.",reserved:"That username isn't available.",checking:"Checking...",error:"Couldn't check right now. You can still continue.",ok:`unmaskr.site/${form.username} is available!`}[unameStatus]; return <div style={{marginTop:10,padding:"10px 14px",background:ok?"#f0fff4":bad?"#fff5f5":"#f8f8f6",border:`1px solid ${ok?"#86efac":bad?"#fca5a5":"rgba(0,0,0,0.08)"}`,borderRadius:10,fontSize:"0.83rem",color:ok?"#166534":bad?"#b91c1c":"#666",display:"flex",alignItems:"center",gap:8}}>{ok&&<Icons.check s={14} c="#16a34a"/>}{msg}</div>; })()}
             <Btn onClick={handleSignup} style={{width:"100%",marginTop:20,padding:"15px"}} disabled={!(unameStatus==="ok"||unameStatus==="error")||loading}>{loading?"Creating your account...":"Create my link"}</Btn>
-{signupError && <p style={{color:"#ef4444",fontSize:"0.82rem",marginTop:10,textAlign:"center"}}>{signupError}</p>}
+{signupError && <p role="alert" style={{color:"#ef4444",fontSize:"0.82rem",marginTop:10,textAlign:"center"}}>{signupError}</p>}
             <div style={{textAlign:"center",marginTop:14}}><span style={{fontSize:"0.85rem",color:"#767676",cursor:"pointer"}} onClick={()=>setStep(2)}>← Back</span></div>
           </>}
 
@@ -1457,7 +1488,7 @@ const ForgotPassword = ({ goTo }) => {
   const iconCircle = (I) => (
     <div style={{width:52,height:52,borderRadius:"50%",background:"#f0efec",display:"flex",alignItems:"center",justifyContent:"center",marginBottom:20}}><I s={24} c="#0e0e0e"/></div>
   );
-  const errLine = err && <p style={{color:"#ef4444",fontSize:"0.82rem",marginTop:10}}>{err}</p>;
+  const errLine = err && <p role="alert" style={{color:"#ef4444",fontSize:"0.82rem",marginTop:10}}>{err}</p>;
 
   return (
     <div style={{minHeight:"100vh",background:"#fafaf8",display:"flex",flexDirection:"column"}}>
@@ -1568,7 +1599,8 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
   const [showHints,setShowHints] = useState(false);
   const [showEmoji,setShowEmoji] = useState(false);
   const [replyText,setReplyText] = useState("");
-  const [replyStatus,setReplyStatus] = useState(null); // null | "sent" | "emailed" | "error"
+  const [replyStatus,setReplyStatus] = useState(null);
+  const [replying,setReplying] = useState(false); // null | "sent" | "emailed" | "error"
   const [shareMsg,setShareMsg] = useState(null);
   const [receipt,setReceipt] = useState(null);
   const [unlocking,setUnlocking] = useState(false);
@@ -1667,16 +1699,18 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
   // send_reply() in the database — the sender's real email never reaches this
   // browser, same privacy guarantee as everywhere else sender data is handled.
   const sendReply = async () => {
-    if(!replyText.trim()) return;
+    if(!replyText.trim()||replying) return;
+    setReplying(true);
     const filtered = filterText(replyText.trim(), isMinor);
     setReplyStatus(null);
     const { data, error } = await supabase.rpc("send_reply", { p_message_id: activeMsg.id, p_reply_text: filtered });
-    if (error) { setReplyStatus("error"); return; }
+    if (error) { setReplyStatus("error"); setReplying(false); return; }
     const updated = [...activeMsg.replies, filtered];
     setActiveMsg(m=>({...m,replies:updated}));
     setMessages(ms=>ms.map(m=>m.id===activeMsg.id?{...m,replies:updated}:m));
     setReplyText("");
     setReplyStatus(data?.delivered ? "sent" : data?.emailed ? "emailed" : null);
+    setReplying(false);
   };
 
   return (
@@ -1694,7 +1728,7 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
             </button>
           </div>
         </div>
-        <div className="fadeUp" onClick={()=>goTo("gifts")} style={{background:"white",borderRadius:16,padding:"16px 18px",marginBottom:20,border:"1px solid rgba(0,0,0,0.08)",cursor:"pointer",display:"flex",alignItems:"center",gap:14}}>
+        <div className="fadeUp" role="button" tabIndex={0} aria-label="Open Gift Box" onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();goTo("gifts");}}} onClick={()=>goTo("gifts")} style={{background:"white",borderRadius:16,padding:"16px 18px",marginBottom:20,border:"1px solid rgba(0,0,0,0.08)",cursor:"pointer",display:"flex",alignItems:"center",gap:14}}>
   <div style={{width:40,height:40,borderRadius:"50%",background:"#ff5c3a",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Icons.star s={18} c="white"/></div>
   <div style={{flex:1}}><p style={{fontWeight:600,fontSize:"0.92rem",marginBottom:2}}>Gift Box</p><p style={{fontSize:"0.78rem",color:"#888"}}>Collect messages that stay locked until Christmas</p></div>
   <Icons.chevron s={16} c="#ccc"/>
@@ -1703,7 +1737,7 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
           <div><h2 className="syne" style={{fontSize:"1.5rem",fontWeight:800}}>Your Messages</h2>{unread>0&&<p style={{fontSize:"0.83rem",color:"#ff5c3a",marginTop:2}}>{unread} unread</p>}</div>
           <span style={{fontSize:"0.83rem",color:"#767676"}}>{messages.length} total</span>
         </div>
-        {loadingMsgs && <p style={{textAlign:"center",color:"#767676",padding:"40px 0"}}>Loading messages...</p>}
+        {loadingMsgs && <MessageSkeleton/>}
         {!loadingMsgs && msgLoadError && (
           <div style={{textAlign:"center",padding:"40px 24px",background:"#fff5f5",border:"1px solid #fca5a5",borderRadius:16}}>
             <Icons.warning s={28} c="#ef4444"/>
@@ -1721,7 +1755,7 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
         )}
         <div className="fadeUp2" style={{display:"flex",flexDirection:"column",gap:10}}>
           {messages.map(msg=>(
-            <div key={msg.id} className="msg-row" onClick={()=>openMsg(msg)} style={{background:"white",borderRadius:16,padding:"18px 20px",border:`1px solid ${!msg.read?"rgba(255,92,58,0.25)":"rgba(0,0,0,0.07)"}`,cursor:"pointer",transition:"all 0.18s",display:"flex",gap:14,alignItems:"flex-start"}}>
+            <div key={msg.id} className="msg-row" role="button" tabIndex={0} aria-label={`${msg.read?"":"Unread. "}Anonymous message: ${String(msg.text).slice(0,80)}`} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openMsg(msg);}}} onClick={()=>openMsg(msg)} style={{background:"white",borderRadius:16,padding:"18px 20px",border:`1px solid ${!msg.read?"rgba(255,92,58,0.25)":"rgba(0,0,0,0.07)"}`,cursor:"pointer",transition:"all 0.18s",display:"flex",gap:14,alignItems:"flex-start"}}>
               <div style={{width:40,height:40,borderRadius:"50%",background:"#f0efec",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><LogoMask size={18}/></div>
               <div style={{flex:1,minWidth:0}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}><span style={{fontSize:"0.8rem",fontWeight:600,color:"#767676"}}>Anonymous</span><span style={{fontSize:"0.75rem",color:"#8a8a8a"}}>{msg.time}</span></div>
@@ -1794,8 +1828,8 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
           <div style={{marginBottom:20}}>
             <p style={{fontSize:"0.78rem",fontWeight:600,color:"#767676",textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:8,display:"flex",alignItems:"center",gap:6}}><Icons.reply s={14} c="#aaa"/>Reply as {username}</p>
             <div style={{display:"flex",gap:8}}>
-              <textarea value={replyText} onChange={e=>setReplyText(e.target.value)} placeholder="Type your reply..." rows={2} style={{flex:1,padding:"10px 14px",borderRadius:12,border:"1.5px solid rgba(0,0,0,0.1)",background:"#fafaf8",fontSize:"0.88rem",resize:"none",lineHeight:1.5}}/>
-              <button onClick={sendReply} disabled={!replyText.trim()} style={{padding:"10px 16px",borderRadius:12,border:"none",background:replyText.trim()?"#0e0e0e":"#e0e0e0",color:"white",fontWeight:600,cursor:replyText.trim()?"pointer":"not-allowed",fontSize:"0.83rem"}}>Send</button>
+              <textarea aria-label="Your reply" value={replyText} onChange={e=>setReplyText(e.target.value)} placeholder="Type your reply..." rows={2} style={{flex:1,padding:"10px 14px",borderRadius:12,border:"1.5px solid rgba(0,0,0,0.1)",background:"#fafaf8",fontSize:"0.88rem",resize:"none",lineHeight:1.5}}/>
+              <button onClick={sendReply} aria-label="Send reply" disabled={!replyText.trim()||replying} style={{padding:"10px 16px",borderRadius:12,border:"none",background:replyText.trim()?"#0e0e0e":"#e0e0e0",color:"white",fontWeight:600,cursor:replyText.trim()?"pointer":"not-allowed",fontSize:"0.83rem"}}>{replying?"Sending...":"Send"}</button>
             </div>
             {replyStatus==="sent" && <p style={{fontSize:"0.78rem",color:"#16a34a",marginTop:8}}>Delivered to their Unmaskr inbox.</p>}
             {replyStatus==="emailed" && <p style={{fontSize:"0.78rem",color:"#16a34a",marginTop:8}}>Emailed to them — they didn't have an account to deliver it to directly.</p>}
@@ -1833,7 +1867,7 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
               <>
                 <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
                   <p className="syne" style={{fontWeight:700,fontSize:"0.9rem",display:"flex",alignItems:"center",gap:6}}><Icons.unlock s={16} c="#0e0e0e"/>Choose a hint</p>
-                  <button onClick={()=>setShowHints(false)} style={{background:"none",border:"none",cursor:"pointer",display:"flex",alignItems:"center"}}><Icons.close s={16} c="#aaa"/></button>
+                  <button aria-label="Close hints" onClick={()=>setShowHints(false)} style={{background:"none",border:"none",cursor:"pointer",display:"flex",alignItems:"center"}}><Icons.close s={16} c="#aaa"/></button>
                 </div>
                 <div style={{padding:"12px 14px",background:"#f8f8f6",borderRadius:10,marginBottom:14,fontSize:"0.78rem",color:"#888",lineHeight:1.6,display:"flex",gap:8,alignItems:"flex-start"}}>
                   <Icons.info s={14} c="#aaa"/>Hints show general info only — never the sender's identity. If the sender didn't share that detail, it's shown for free.
@@ -1936,6 +1970,7 @@ const SendPage = ({ goTo, params, receiverCurrency, userId, profile }) => {
   const [honeypot,setHoneypot] = useState("");
   const [sendErr,setSendErr] = useState("");
   const [sent,setSent] = useState(false);
+  const [sending,setSending] = useState(false);
   const [termsAccepted,setTermsAccepted] = useState(false);
   const [showTermsRead,setShowTermsRead] = useState(false);
   const MAX = 300;
@@ -1945,6 +1980,11 @@ const SendPage = ({ goTo, params, receiverCurrency, userId, profile }) => {
   const opt = {fontWeight:300,textTransform:"none",letterSpacing:0};
 
   const handleSend = async () => {
+    if (sending) return;
+    setSending(true);
+    try { await doSend(); } finally { setSending(false); }
+  };
+  const doSend = async () => {
     if (honeypot) { setSent(true); return; }
     setSendErr("");
     const filtered = filterText(msg.trim(), isMinor);
@@ -1968,6 +2008,7 @@ const SendPage = ({ goTo, params, receiverCurrency, userId, profile }) => {
         return;
       }
     }
+    try { navigator.vibrate && navigator.vibrate(15); } catch (e) {}
     setSent(true);
   };
 
@@ -1990,7 +2031,7 @@ const SendPage = ({ goTo, params, receiverCurrency, userId, profile }) => {
       <div style={{minHeight:"100vh",background:bgColor,color:pageText,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"40px 24px",textAlign:"center"}}>
         <div className="popIn" style={{maxWidth:380,width:"100%"}}>
           <div style={{width:72,height:72,borderRadius:"50%",background:theme.accent,display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 20px"}}><Icons.check s={32} c="white"/></div>
-          <h2 className="syne" style={{fontSize:"2rem",fontWeight:800,marginBottom:12}}>Message sent!</h2>
+          <h2 role="status" className="syne" style={{fontSize:"2rem",fontWeight:800,marginBottom:12}}>Message sent!</h2>
           <p style={{color:"#888",fontSize:"0.95rem",lineHeight:1.7,marginBottom:32,fontWeight:300}}>Your anonymous message has been delivered. They'll never know it was you.</p>
           {(loggedIn?profile.email:senderEmail)&&<p style={{fontSize:"0.83rem",color:"#888",marginBottom:16,padding:"12px 14px",background:"rgba(128,128,128,0.15)",borderRadius:10}}>We'll email <strong>{loggedIn?profile.email:senderEmail}</strong> if {username} replies.</p>}
           {userId ? (
@@ -2021,7 +2062,7 @@ const SendPage = ({ goTo, params, receiverCurrency, userId, profile }) => {
         </div>
         <div className="fadeUp1" style={{background:theme.card,color:"#0e0e0e",borderRadius:20,padding:"28px 24px",border:"1px solid rgba(0,0,0,0.08)"}}>
           <label style={lbl}>Your message</label>
-          <textarea placeholder={`Say something honest to @${username}...`} value={msg} onChange={e=>e.target.value.length<=MAX&&setMsg(e.target.value)} rows={4} style={{width:"100%",padding:"14px 16px",borderRadius:14,border:"1.5px solid rgba(0,0,0,0.1)",background:"#fafaf8",fontSize:"0.95rem",resize:"none",lineHeight:1.6}}/>
+          <textarea aria-label="Your anonymous message" placeholder={`Say something honest to @${username}...`} value={msg} onChange={e=>e.target.value.length<=MAX&&setMsg(e.target.value)} rows={4} style={{width:"100%",padding:"14px 16px",borderRadius:14,border:"1.5px solid rgba(0,0,0,0.1)",background:"#fafaf8",fontSize:"0.95rem",resize:"none",lineHeight:1.6}}/>
           <div style={{textAlign:"right",fontSize:"0.75rem",color:msg.length>MAX*0.85?"#ff5c3a":"#ccc",marginTop:4}}>{msg.length}/{MAX}</div>
 
           {!loggedIn && (
@@ -2097,8 +2138,8 @@ const SendPage = ({ goTo, params, receiverCurrency, userId, profile }) => {
 
           <input type="text" name="website" value={honeypot} onChange={e=>setHoneypot(e.target.value)} autoComplete="off" tabIndex={-1} aria-hidden="true" style={{position:"absolute",left:"-9999px",width:1,height:1,opacity:0}}/>
 
-          <Btn onClick={handleSend} style={{width:"100%",marginTop:16,padding:"15px",background:theme.accent}} disabled={!msg.trim()||!termsAccepted}>
-            <Icons.share s={16} c="white"/>Send anonymously
+          <Btn onClick={handleSend} style={{width:"100%",marginTop:16,padding:"15px",background:theme.accent}} disabled={!msg.trim()||!termsAccepted||sending}>
+            {sending?<span className="spin" aria-hidden="true"/>:<Icons.share s={16} c="white"/>}{sending?"Sending...":"Send anonymously"}
           </Btn>
           {sendErr && <p style={{textAlign:"center",marginTop:10,fontSize:"0.82rem",color:"#ef4444"}}>{sendErr}</p>}
           <p style={{textAlign:"center",marginTop:12,fontSize:"0.78rem",color:"#8a8a8a",display:"flex",alignItems:"center",justifyContent:"center",gap:4}}><Icons.lock s={12} c="#ccc"/>100% anonymous · Your identity is never revealed</p>
@@ -2155,12 +2196,12 @@ const Stats = ({ goTo, userId }) => {
       <AppNav goTo={goTo} active="stats" userId={userId}/>
       <div style={{maxWidth:700,margin:"0 auto",padding:"32px 20px"}}>
         <div className="fadeUp"><Tag text="Your activity"/><h2 className="syne" style={{fontSize:"1.8rem",fontWeight:800,marginBottom:28}}>Stats & Insights</h2></div>
-        {loading && <p style={{textAlign:"center",color:"#767676",padding:"20px 0"}}>Loading...</p>}
+        
         <div className="fadeUp1" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:14,marginBottom:28}}>
           {stats.map(s=>(
             <div key={s.l} style={{background:s.c,borderRadius:16,padding:"20px 18px",border:"1px solid rgba(0,0,0,0.06)"}}>
               <div style={{marginBottom:10}}>{s.icon}</div>
-              <div className="syne" style={{fontSize:"1.6rem",fontWeight:800,marginBottom:4}}>{s.v}</div>
+              <div className="syne" style={{fontSize:"1.6rem",fontWeight:800,marginBottom:4}}>{loading?<Sk w={70} h={26} r={8}/>:s.v}</div>
               <div style={{fontSize:"0.8rem",fontWeight:600,marginBottom:2}}>{s.l}</div>
               <div style={{fontSize:"0.72rem",color:"#888"}}>{s.s}</div>
             </div>
@@ -2328,7 +2369,7 @@ const Wallet = ({ goTo, currency, userId, userName, withdrawalsDisabled=false })
           <p style={{fontSize:"0.72rem",fontWeight:600,letterSpacing:"0.12em",textTransform:"uppercase",color:"rgba(255,255,255,0.4)",marginBottom:8,display:"flex",alignItems:"center",gap:6}}>
             <Icons.wallet s={14} c="rgba(255,255,255,0.4)"/>Available balance
           </p>
-          <div className="syne" style={{fontSize:"2.8rem",fontWeight:800,marginBottom:4}}>{loading?"...":`${cur.symbol}${balance.toLocaleString()}`}</div>
+          <div className="syne" style={{fontSize:"2.8rem",fontWeight:800,marginBottom:4}}>{loading?<Sk w={190} h={46} r={10} style={{background:"linear-gradient(90deg,#262626 25%,#3a3a3a 45%,#262626 65%)",backgroundSize:"300% 100%"}}/>:`${cur.symbol}${balance.toLocaleString()}`}</div>
           <p style={{fontSize:"0.83rem",color:"rgba(255,255,255,0.4)"}}>You earn 50% of the hint price when someone unlocks a hint on a message you sent while logged in. Balance never expires — even unclaimed funds remain yours to withdraw years from now.</p>
           <div style={{display:"flex",gap:10,marginTop:24}}>
             <button onClick={()=>{setTab("withdraw");setDone(false);}} style={{flex:1,padding:"12px",borderRadius:50,border:"none",background:"#ff5c3a",color:"white",fontWeight:600,cursor:"pointer",fontSize:"0.88rem",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
@@ -2359,7 +2400,7 @@ const Wallet = ({ goTo, currency, userId, userName, withdrawalsDisabled=false })
                 <option value="other">Top-ups</option>
               </select>
             </div>
-            {loading && <p style={{textAlign:"center",color:"#767676",padding:"20px 0"}}>Loading...</p>}
+            {loading && <div role="status">{[0,1,2].map(i=>(<div key={i} style={{background:"white",borderRadius:14,padding:"16px 18px",border:"1px solid rgba(0,0,0,0.07)",display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}><div style={{display:"flex",gap:12,alignItems:"center"}}><Sk w={38} h={38} r={19}/><div><Sk w={140} h={13} style={{marginBottom:8}}/><Sk w={70} h={11}/></div></div><Sk w={56} h={16}/></div>))}<span className="sr-only">Loading transactions</span></div>}
             {!loading && filtered.length===0 && <p style={{textAlign:"center",color:"#767676",padding:"20px 0"}}>No transactions yet.</p>}
             <div style={{display:"flex",flexDirection:"column",gap:10}}>
               {filtered.map((t,i)=>(
@@ -2512,7 +2553,7 @@ const Games = ({ goTo, mysteryFrozen=false, quizFrozen=false, userId }) => (
               <h3 className="syne" style={{fontSize:"1.1rem",fontWeight:800}}>Mystery Lobby</h3>
               <span style={{background:mysteryFrozen?"#888":"#0e0e0e",color:"white",fontSize:"0.68rem",fontWeight:700,padding:"3px 10px",borderRadius:50}}>{mysteryFrozen?"Paused":"For everyone"}</span>
             </div>
-            <p style={{fontSize:"0.88rem",color:"#666",lineHeight:1.6,fontWeight:300}}>{mysteryFrozen?"Temporarily unavailable — check back soon.":"Host shares a link. Players pick preferences. Guess what others picked or get eliminated!"}</p>
+            <p style={{fontSize:"0.88rem",color:"#666",lineHeight:1.6,fontWeight:300}}>{mysteryFrozen?"Temporarily unavailable — check back soon.":"You write the questions, your friends answer. See who knows you best."}</p>
           </div>
           <Icons.chevron s={20} c="#ccc"/>
         </div>
@@ -2749,13 +2790,13 @@ const GameLobby = ({ goTo, frozen=false, joinCode, userId, userName }) => {
         <LogoMask size={44}/>
         <h2 className="syne" style={{fontSize:"1.6rem",fontWeight:800,marginTop:16,marginBottom:8}}>Join Mystery Lobby</h2>
         {loading && <p style={{color:"#888"}}>Loading lobby...</p>}
-        {error && <p style={{color:"#ef4444",fontSize:"0.85rem",marginBottom:16}}>{error}</p>}
+        {error && <p role="alert" style={{color:"#ef4444",fontSize:"0.85rem",marginBottom:16}}>{error}</p>}
         {session && !error && (
           <>
             <p style={{color:"#888",fontSize:"0.9rem",marginBottom:8,fontWeight:300}}>Hosted by <strong>{session.host_name}</strong> — enter your name to join.</p>
             <p style={{color:"#767676",fontSize:"0.82rem",marginBottom:24}}>{(session.custom_questions||[]).length} question{(session.custom_questions||[]).length===1?"":"s"} written by the host</p>
             {!userName && <Inp placeholder="Your name" value={guestName} onChange={e=>setGuestName(e.target.value)} style={{marginBottom:12}}/>}
-            {error && <p style={{color:"#ef4444",fontSize:"0.85rem",marginBottom:12}}>{error}</p>}
+            {error && <p role="alert" style={{color:"#ef4444",fontSize:"0.85rem",marginBottom:12}}>{error}</p>}
             <Btn onClick={joinLobby} style={{width:"100%"}} disabled={loading}>Join lobby</Btn>
           </>
         )}
@@ -2835,7 +2876,7 @@ const GameLobby = ({ goTo, frozen=false, joinCode, userId, userName }) => {
                 </div>
               ))}
             </div>
-            {qError && <p style={{color:"#ef4444",fontSize:"0.82rem",marginBottom:12}}>{qError}</p>}
+            {qError && <p role="alert" style={{color:"#ef4444",fontSize:"0.82rem",marginBottom:12}}>{qError}</p>}
             <div style={{display:"flex",gap:10}}>
               <Btn outline onClick={closeQForm} style={{flex:1}}>Cancel</Btn>
               <Btn onClick={saveQuestion} style={{flex:1}}>Save question</Btn>
@@ -2843,7 +2884,7 @@ const GameLobby = ({ goTo, frozen=false, joinCode, userId, userName }) => {
           </div>
         )}
 
-        {error && <p style={{color:"#ef4444",fontSize:"0.85rem",marginBottom:12,textAlign:"center"}}>{error}</p>}
+        {error && <p role="alert" style={{color:"#ef4444",fontSize:"0.85rem",marginBottom:12,textAlign:"center"}}>{error}</p>}
         <Btn onClick={createLobby} style={{width:"100%",padding:"15px"}} disabled={loading || questions.length<3}>{loading?"Creating...":"Create lobby"}</Btn>
       </div>
     </div>
@@ -2876,7 +2917,7 @@ const GameLobby = ({ goTo, frozen=false, joinCode, userId, userName }) => {
               </div>
             ))}
           </div>
-          {error && <p style={{color:"#ef4444",fontSize:"0.85rem",marginBottom:12,textAlign:"center"}}>{error}</p>}
+          {error && <p role="alert" style={{color:"#ef4444",fontSize:"0.85rem",marginBottom:12,textAlign:"center"}}>{error}</p>}
           {isHost ? (
             <Btn onClick={startGame} style={{width:"100%",padding:"15px"}}><Icons.games s={18} c="white"/>Start Game</Btn>
           ) : (
@@ -3198,7 +3239,7 @@ const GameQuiz = ({ goTo, frozen=false, joinCode, userId, userName }) => {
           </div>
         </div>
 
-        {error && <p style={{color:"#ef4444",fontSize:"0.85rem",marginBottom:12}}>{error}</p>}
+        {error && <p role="alert" style={{color:"#ef4444",fontSize:"0.85rem",marginBottom:12}}>{error}</p>}
         <Btn onClick={createLobby} style={{width:"100%",padding:"15px"}} disabled={loading}>
           <Icons.share s={18} c="white"/>{loading?"Creating...":"Create Lobby & Invite"}
         </Btn>
@@ -3238,7 +3279,7 @@ const GameQuiz = ({ goTo, frozen=false, joinCode, userId, userName }) => {
               </div>
             ))}
           </div>
-          {error && <p style={{color:"#ef4444",fontSize:"0.85rem",marginBottom:12,textAlign:"center"}}>{error}</p>}
+          {error && <p role="alert" style={{color:"#ef4444",fontSize:"0.85rem",marginBottom:12,textAlign:"center"}}>{error}</p>}
           {isHost ? (
             <Btn onClick={startGame} disabled={loading} style={{width:"100%",padding:"15px"}}><Icons.trophy s={18} c="white"/>{loading?"Loading questions...":"Start Game"}</Btn>
           ) : (
@@ -3401,7 +3442,7 @@ const Customization = ({ goTo, customization, setCustomization, userId }) => {
         <Btn onClick={save} style={{width:"100%",padding:"15px"}} disabled={saving}>
           <Icons.check s={16} c="white"/>{saving?"Saving...":"Save changes"}
         </Btn>
-        {saveErr && <p style={{color:"#ef4444",fontSize:"0.82rem",marginTop:10,textAlign:"center"}}>{saveErr}</p>}
+        {saveErr && <p role="alert" style={{color:"#ef4444",fontSize:"0.82rem",marginTop:10,textAlign:"center"}}>{saveErr}</p>}
       </div>
     </div>
   );
@@ -3435,7 +3476,7 @@ const ChangePassword = ({ profile, onBack }) => {
         ))}
       </div>
       <p style={{fontSize:"0.78rem",color:"#767676",marginTop:10}}>Min. 8 characters, at least one number or symbol.</p>
-      {err && <p style={{color:"#ef4444",fontSize:"0.82rem",marginTop:6}}>{err}</p>}
+      {err && <p role="alert" style={{color:"#ef4444",fontSize:"0.82rem",marginTop:6}}>{err}</p>}
       <Btn onClick={save} style={{width:"100%",marginTop:24,padding:"15px"}} disabled={!pw.current||pw.newPass.length<8||pw.newPass!==pw.confirm||saving}>{saving?"Updating...":"Update password"}</Btn>
       {saved && <p style={{textAlign:"center",marginTop:12,color:"#16a34a",fontSize:"0.85rem"}}>Password updated!</p>}
     </SubPage>
@@ -3612,7 +3653,7 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
         </div>
       </div>
       <Btn onClick={saveProfile} style={{width:"100%",marginTop:28,padding:"15px"}} disabled={saving}><Icons.check s={16} c="white"/>{saving?"Saving...":"Save changes"}</Btn>
-      {saveErr && <p style={{color:"#ef4444",fontSize:"0.82rem",marginTop:10,textAlign:"center"}}>{saveErr}</p>}
+      {saveErr && <p role="alert" style={{color:"#ef4444",fontSize:"0.82rem",marginTop:10,textAlign:"center"}}>{saveErr}</p>}
       {saved&&<p style={{textAlign:"center",marginTop:12,color:"#16a34a",fontSize:"0.85rem",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}><Icons.check s={14} c="#16a34a"/>Saved!</p>}
     </SubPage>
   );
@@ -3623,7 +3664,7 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
       <Inp type="email" value={email} onChange={e=>setEmail(e.target.value)}/>
       <p style={{marginTop:10,fontSize:"0.82rem",color:"#767676",display:"flex",alignItems:"center",gap:6}}><Icons.info s={12} c="#aaa"/>A verification email will be sent to your new address.</p>
       <Btn onClick={saveEmail} style={{width:"100%",marginTop:24,padding:"15px"}} disabled={saving}><Icons.check s={16} c="white"/>{saving?"Updating...":"Update email"}</Btn>
-      {saveErr && <p style={{color:"#ef4444",fontSize:"0.82rem",marginTop:10,textAlign:"center"}}>{saveErr}</p>}
+      {saveErr && <p role="alert" style={{color:"#ef4444",fontSize:"0.82rem",marginTop:10,textAlign:"center"}}>{saveErr}</p>}
       {saved&&<p style={{textAlign:"center",marginTop:12,color:"#16a34a",fontSize:"0.85rem",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}><Icons.check s={14} c="#16a34a"/>Verification sent!</p>}
     </SubPage>
   );
@@ -3641,7 +3682,7 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
         <p style={{fontWeight:600,marginBottom:4}}>{uploadingPhoto?"Uploading...":avatarUrl?"Change photo":"Upload a photo"}</p>
         <p style={{fontSize:"0.83rem",color:"#767676"}}>JPG, PNG, GIF or WEBP. Max 5MB.</p>
       </div>
-      {photoErr && <p style={{color:"#ef4444",fontSize:"0.82rem",marginBottom:12,textAlign:"center"}}>{photoErr}</p>}
+      {photoErr && <p role="alert" style={{color:"#ef4444",fontSize:"0.82rem",marginBottom:12,textAlign:"center"}}>{photoErr}</p>}
       <Btn outline onClick={()=>setSec(null)} style={{width:"100%"}}>Done</Btn>
     </SubPage>
   );
@@ -3694,11 +3735,11 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
     <SubPage title="Privacy & Safety" onBack={()=>setSec(null)}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:14,padding:"18px 0",borderBottom:"1px solid rgba(0,0,0,0.06)"}}>
         <div><p style={{fontWeight:500,marginBottom:4,fontSize:"0.92rem"}}>Allow anonymous messages</p><p style={{fontSize:"0.8rem",color:"#767676"}}>{acceptMsgs===false?"Off: nobody can send you new messages":"Turn off to stop new messages"}</p></div>
-        <Tog on={acceptMsgs===true} onToggle={toggleMessages}/>
+        <Tog on={acceptMsgs===true} onToggle={toggleMessages} label="Allow anonymous messages"/>
       </div>
       {switchErr && <p style={{fontSize:"0.8rem",color:"#ef4444",marginTop:10}}>{switchErr}</p>}
       <div onClick={()=>!deleting&&deleteAccount()} style={{marginTop:32,padding:"14px 16px",borderRadius:12,border:"1px solid rgba(239,68,68,0.2)",background:"#fff5f5",cursor:deleting?"default":"pointer",textAlign:"center",display:"flex",alignItems:"center",justifyContent:"center",gap:8,opacity:deleting?0.6:1}}>
-        <Icons.logout s={16} c="#ef4444"/><p style={{color:"#ef4444",fontWeight:600,fontSize:"0.9rem"}}>{deleting?"Deleting...":"Delete my account"}</p>
+        <Icons.logout s={16} c="#ef4444"/><p role="alert" style={{color:"#ef4444",fontWeight:600,fontSize:"0.9rem"}}>{deleting?"Deleting...":"Delete my account"}</p>
       </div>
       {deleteErr && <p style={{fontSize:"0.8rem",color:"#ef4444",textAlign:"center",marginTop:10,lineHeight:1.5}}>{deleteErr}</p>}
       <p style={{fontSize:"0.72rem",color:"#767676",textAlign:"center",marginTop:8,lineHeight:1.5}}>Deletes your personal details and received messages. Your wallet must be empty first.</p>
@@ -3754,7 +3795,7 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
         </div>
 
         <div className="fadeUp2" onClick={onLogout} style={{marginTop:24,padding:"16px 18px",borderRadius:14,border:"1px solid rgba(239,68,68,0.2)",background:"#fff5f5",cursor:"pointer",textAlign:"center",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
-          <Icons.logout s={16} c="#ef4444"/><p style={{color:"#ef4444",fontWeight:600,fontSize:"0.9rem"}}>Log out</p>
+          <Icons.logout s={16} c="#ef4444"/><p role="alert" style={{color:"#ef4444",fontWeight:600,fontSize:"0.9rem"}}>Log out</p>
         </div>
       </div>
     </div>
@@ -3890,6 +3931,11 @@ export default function App() {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
+
+  useEffect(() => {
+    const T = { landing:"Unmaskr · Your link for honest anonymous messages", signup:"Create your link · Unmaskr", login:"Log in · Unmaskr", forgot:"Reset password · Unmaskr", inbox:"Inbox · Unmaskr", stats:"Stats · Unmaskr", wallet:"Wallet · Unmaskr", games:"Games · Unmaskr", settings:"Settings · Unmaskr", help:"Help · Unmaskr", terms:"Terms · Unmaskr", privacy:"Privacy · Unmaskr", gifts:"Gift Box · Unmaskr" };
+    document.title = screen==="send" && params?.username ? `Send @${params.username} an anonymous message · Unmaskr` : (T[screen] || "Unmaskr");
+  }, [screen, params]);
 
   const userCountry = profile?.country || "NG";
   const userDOB = profile?.dob || "";
