@@ -46,6 +46,7 @@ const Icon = ({ d, size=20, color="currentColor", strokeWidth=1.8 }) => (
   </svg>
 );
 const Icons = {
+  gift:     ({s=18,c="currentColor"})=><Icon size={s} color={c} d={["M3 8h18v4H3z","M12 8v13","M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7","M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"]}/>,
   mask: ({size=24,color="currentColor"})=>(
     <svg width={size} height={size} viewBox="0 0 130 105" fill={color}>
       <path d="M65 5 C35 5 10 22 10 46 C10 63 22 77 40 83 C38 91 30 99 20 103 C33 100 48 93 57 85 C59 86 62 86 65 86 C95 86 120 68 120 46 C120 22 95 5 65 5 Z"/>
@@ -140,7 +141,8 @@ const GlobalStyles = () => (
     @keyframes tabIn{from{opacity:0;transform:translateX(-6px);}to{opacity:1;transform:translateX(0);}}
     .tabLabel{animation:tabIn .25s ease both;}
     .tab-pill:not([aria-current]):hover{background:rgba(255,255,255,0.12)!important;}
-    body:has(.bottom-tabs){padding-bottom:calc(98px + env(safe-area-inset-bottom));}
+    @keyframes drawerIn{from{transform:translateX(100%);}to{transform:translateX(0);}}
+    .navDrawer{animation:drawerIn .28s cubic-bezier(.22,1,.36,1) both;}
     .step-n{position:absolute;top:14px;right:18px;font-size:3.8rem;font-weight:800;color:rgba(0,0,0,0.06);line-height:1;}
     .step-n::before{content:attr(data-n);}
     button:focus-visible,a:focus-visible,summary:focus-visible,[role="button"]:focus-visible,[role="switch"]:focus-visible{outline:3px solid #ff5c3a!important;outline-offset:2px;}
@@ -315,34 +317,95 @@ const NotificationBell = ({ userId, goTo }) => {
   );
 };
 
-const TABS = [
+const NavContext = React.createContext({ profile:null, onLogout:()=>{} });
+const NAV_ITEMS = [
   {k:"inbox",I:Icons.inbox,label:"Inbox"},
   {k:"stats",I:Icons.stats,label:"Stats"},
   {k:"wallet",I:Icons.wallet,label:"Wallet"},
   {k:"games",I:Icons.games,label:"Games"},
+  {k:"gifts",I:Icons.gift,label:"Gift Box"},
+  {k:"help",I:Icons.help,label:"Help"},
   {k:"settings",I:Icons.settings,label:"Settings"},
 ];
-const AppNav = ({ goTo, active, userId }) => (
-  <>
-    <header style={{position:"sticky",top:0,zIndex:100,display:"flex",alignItems:"center",justifyContent:"space-between",padding:"calc(12px + env(safe-area-inset-top)) 20px 12px",background:"rgba(250,250,248,0.94)",backdropFilter:"blur(14px)",borderBottom:"1px solid rgba(0,0,0,0.07)"}}>
-      <div style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer"}} onClick={()=>goTo("inbox")}>
-        <LogoFull height={26}/>
-      </div>
-      <NotificationBell userId={userId} goTo={goTo}/>
-    </header>
-    <div role="navigation" aria-label="Main" className="bottom-tabs" style={{position:"fixed",left:"50%",transform:"translateX(-50%)",bottom:"calc(14px + env(safe-area-inset-bottom))",zIndex:150,width:"calc(100% - 28px)",maxWidth:400,display:"flex",justifyContent:"space-between",alignItems:"center",padding:8,borderRadius:999,background:"#0e0e0e",boxShadow:"0 14px 40px rgba(0,0,0,0.35), 0 0 36px rgba(255,92,58,0.16), inset 0 0 0 1px rgba(255,255,255,0.08)"}}>
-      {TABS.map(({k,I,label})=>{
-        const on = active===k;
-        return (
-          <button key={k} onClick={()=>goTo(k)} aria-label={label} aria-current={on?"page":undefined} className="tab-pill" style={{display:"flex",alignItems:"center",justifyContent:"center",gap:on?8:0,height:48,width:on?"auto":48,padding:on?"0 18px 0 14px":0,borderRadius:999,border:"none",cursor:"pointer",background:on?"#ffffff":"transparent",color:on?"#0e0e0e":"#ffffff",transition:"background .25s ease"}}>
-            <I s={22} c={on?"#0e0e0e":"#ffffff"}/>
-            {on && <span className="tabLabel" style={{fontSize:"0.9rem",fontWeight:700,whiteSpace:"nowrap"}}>{label}</span>}
+const AppNav = ({ goTo, active, userId }) => {
+  const { profile, onLogout } = React.useContext(NavContext);
+  const [open,setOpen] = React.useState(false);
+  const [unreadMsgs,setUnreadMsgs] = React.useState(0);
+
+  React.useEffect(() => {
+    if (!open || !userId) return;
+    let off = false;
+    supabase.from("messages").select("id", { count:"exact", head:true }).eq("recipient_id", userId).eq("read", false)
+      .then(({ count }) => { if (!off) setUnreadMsgs(count || 0); });
+    return () => { off = true; };
+  }, [open, userId]);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
+  }, [open]);
+
+  const row = {display:"flex",alignItems:"center",gap:14,width:"100%",height:54,flexShrink:0,padding:"0 12px",borderRadius:16,border:"none",cursor:"pointer",textAlign:"left",fontSize:"0.95rem",fontWeight:600};
+  const box = (bg) => ({width:36,height:36,borderRadius:11,background:bg,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0});
+
+  return (
+    <>
+      <header style={{position:"sticky",top:0,zIndex:100,display:"flex",alignItems:"center",justifyContent:"space-between",padding:"calc(8px + env(safe-area-inset-top)) 12px 8px 20px",background:"rgba(250,250,248,0.94)",backdropFilter:"blur(14px)",borderBottom:"1px solid rgba(0,0,0,0.07)"}}>
+        <div style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer"}} onClick={()=>goTo("inbox")}>
+          <LogoFull height={26}/>
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:2}}>
+          <NotificationBell userId={userId} goTo={goTo}/>
+          <button className="tab-btn tap" onClick={()=>setOpen(true)} aria-label="Open menu" aria-expanded={open} style={{padding:8,borderRadius:12,border:"none",background:"transparent",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>
+            <Icon size={26} color="#0e0e0e" d={["M4 7h16","M4 12h16","M4 17h16"]}/>
           </button>
-        );
-      })}
-    </div>
-  </>
-);
+        </div>
+      </header>
+
+      {open && (
+        <>
+          <div onClick={()=>setOpen(false)} style={{position:"fixed",inset:0,background:"rgba(14,14,14,0.55)",zIndex:500}}/>
+          <div role="dialog" aria-modal="true" aria-label="Main menu" className="navDrawer" style={{position:"fixed",top:0,right:0,bottom:0,width:"min(312px,86vw)",background:"white",zIndex:510,borderRadius:"28px 0 0 28px",padding:"calc(24px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom))",display:"flex",flexDirection:"column",boxShadow:"-20px 0 60px rgba(0,0,0,0.4)",overflowY:"auto"}}>
+            <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:22}}>
+              <div style={{width:50,height:50,borderRadius:"50%",background:"#0e0e0e",display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",flexShrink:0}}>
+                {profile?.avatar_url ? <img src={profile.avatar_url} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/> : <LogoMask size={28} variant="white"/>}
+              </div>
+              <div style={{minWidth:0,flex:1}}>
+                <p style={{fontWeight:700,fontSize:"0.95rem",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{profile?.name || "Your account"}</p>
+                {profile?.username && <p style={{fontSize:"0.8rem",color:"#6b6b6b"}}>@{profile.username}</p>}
+              </div>
+              <button onClick={()=>setOpen(false)} aria-label="Close menu" style={{width:44,height:44,borderRadius:"50%",background:"#f0efec",border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
+                <Icons.close s={20} c="#0e0e0e"/>
+              </button>
+            </div>
+            <nav aria-label="Main">
+              {NAV_ITEMS.map(({k,I,label})=>{
+                const on = active===k;
+                return (
+                  <button key={k} onClick={()=>{setOpen(false); goTo(k);}} aria-current={on?"page":undefined} style={{...row,marginBottom:4,background:on?"#0e0e0e":"transparent",color:on?"#ffffff":"#0e0e0e"}}>
+                    <span style={box(on?"rgba(255,255,255,0.12)":"#f4f3ef")}><I s={20} c={on?"#ffffff":"#0e0e0e"}/></span>
+                    {label}
+                    {k==="inbox" && unreadMsgs>0 && <span style={{marginLeft:"auto",background:"#ff5c3a",color:"white",borderRadius:20,padding:"2px 9px",fontSize:"0.75rem",fontWeight:700}}>{unreadMsgs>99?"99+":unreadMsgs}</span>}
+                  </button>
+                );
+              })}
+            </nav>
+            <div style={{marginTop:"auto",borderTop:"1px solid rgba(0,0,0,0.08)",paddingTop:14}}>
+              <button onClick={()=>{setOpen(false); onLogout();}} style={{...row,background:"transparent",color:"#b91c1c"}}>
+                <span style={box("#fef2f2")}><Icons.logout s={20} c="#b91c1c"/></span>
+                Log out
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+    </>
+  );
+};
 // ── DATA ───────────────────────────────────────────────────────────────────────
 // Pricing rule (per Raph): named "good economy" countries get their own/USD tier.
 // Every other country defaults to the Nigerian rate (same tier + currency as NG).
@@ -4221,7 +4284,9 @@ export default function App() {
   return (
     <>
       <GlobalStyles/>
-      {screens[screen]||screens.landing}
+      <NavContext.Provider value={{ profile, onLogout: handleLogout }}>
+        {screens[screen]||screens.landing}
+      </NavContext.Provider>
     </>
   );
 }
