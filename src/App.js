@@ -104,8 +104,7 @@ const Icons = {
 
 const GlobalStyles = () => (
   <style>{`
-    @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500;600;700;800&display=swap');
-    *{box-sizing:border-box;margin:0;padding:0;font-family:'DM Sans',sans-serif;}
+        *{box-sizing:border-box;margin:0;padding:0;font-family:'DM Sans',sans-serif;}
     body{overflow-x:hidden;background:#fafaf8;}
     .syne{font-family:'Syne',sans-serif!important;}
     @keyframes fadeUp{from{opacity:0;transform:translateY(22px);}to{opacity:1;transform:translateY(0);}}
@@ -1053,7 +1052,7 @@ const Landing = ({ goTo }) => {
         <div style={{position:"absolute",top:"8%",left:"4%",opacity:0.05}} className="float1"><LogoMask size={120}/></div>
         <div style={{position:"absolute",top:"55%",right:"5%",opacity:0.04}} className="float2"><LogoMask size={130}/></div>
         <div style={{position:"relative",zIndex:1}}>
-          <div className="fadeUp" style={{display:"inline-flex",alignItems:"center",gap:8,background:"#f0efec",border:"1px solid rgba(0,0,0,0.1)",borderRadius:100,padding:"6px 16px",fontSize:"0.78rem",fontWeight:500,color:"#888",marginBottom:28}}>
+          <div className="fadeUp" style={{display:"inline-flex",alignItems:"center",gap:8,background:"#f0efec",border:"1px solid rgba(0,0,0,0.1)",borderRadius:100,padding:"6px 16px",fontSize:"0.78rem",fontWeight:500,color:"#5f5f5f",marginBottom:28}}>
             <span style={{width:7,height:7,borderRadius:"50%",background:"#ff5c3a",display:"inline-block"}}/>Free to start. No names attached.
           </div>
           <h1 className="syne fadeUp1" style={{fontSize:"clamp(2.6rem,7vw,5rem)",fontWeight:800,lineHeight:1.05,letterSpacing:"-0.03em",maxWidth:740}}>
@@ -1068,7 +1067,7 @@ const Landing = ({ goTo }) => {
             {msgs.slice(0,vis).map((m,i)=>(
               <div key={i} style={{background:"white",borderRadius:14,padding:"14px 18px",boxShadow:"0 4px 20px rgba(0,0,0,0.06)",display:"flex",gap:12,alignItems:"center",textAlign:"left",animation:"fadeUp 0.4s ease both"}}>
                 <div style={{width:36,height:36,borderRadius:"50%",background:"#f0efec",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><LogoMask size={18}/></div>
-                <div><p style={{fontSize:"0.88rem",color:"#0e0e0e",fontWeight:500}}>{m.t}</p><p style={{fontSize:"0.72rem",color:"#767676",marginTop:2}}>{m.tm}</p></div>
+                <div><p style={{fontSize:"0.88rem",color:"#0e0e0e",fontWeight:500}}>{m.t}</p><p style={{fontSize:"0.72rem",color:"#666",marginTop:2}}>{m.tm}</p></div>
               </div>
             ))}
           </div>
@@ -1076,7 +1075,7 @@ const Landing = ({ goTo }) => {
       </section>
       <div style={{display:"flex",justifyContent:"center",gap:40,flexWrap:"wrap",padding:"56px 24px",borderTop:"1px solid rgba(0,0,0,0.07)",borderBottom:"1px solid rgba(0,0,0,0.07)"}}>
         {[["60 sec","to set up your link"],["₦100","is where hints start"],["50%","of hint sales go to senders with an account"],["2","free games to play"]].map(([n,l])=>(
-          <div key={l} style={{textAlign:"center"}}><div className="syne" style={{fontSize:"2.3rem",fontWeight:800}}>{n}</div><div style={{fontSize:"0.83rem",color:"#888",marginTop:4}}>{l}</div></div>
+          <div key={l} style={{textAlign:"center"}}><div className="syne" style={{fontSize:"2.3rem",fontWeight:800}}>{n}</div><div style={{fontSize:"0.83rem",color:"#5f5f5f",marginTop:4}}>{l}</div></div>
         ))}
       </div>
       <div style={{padding:"90px 32px",maxWidth:1080,margin:"0 auto"}}>
@@ -1131,7 +1130,7 @@ const Landing = ({ goTo }) => {
         <p style={{margin:"20px auto 0",maxWidth:380,color:"#666",fontSize:"0.98rem",fontWeight:300,lineHeight:1.7}}>Free to create. Post it anywhere and see who responds.</p>
         <Btn onClick={()=>goTo("signup")} style={{marginTop:36,padding:"16px 38px",fontSize:"1rem"}}>Get my link</Btn>
       </div>
-      <footer style={{padding:"32px",display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:16,borderTop:"1px solid rgba(0,0,0,0.08)",fontSize:"0.83rem",color:"#888"}}>
+      <footer style={{padding:"32px",display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:16,borderTop:"1px solid rgba(0,0,0,0.08)",fontSize:"0.83rem",color:"#5f5f5f"}}>
         <div style={{display:"flex",alignItems:"center",gap:8}}><LogoFull height={22}/></div>
         <div style={{display:"flex",gap:22}}>{["Help","Privacy","Terms"].map(l=><a key={l} href={`/${l.toLowerCase()}`} onClick={e=>{e.preventDefault();goTo(l.toLowerCase());}} style={{cursor:"pointer",color:"inherit",textDecoration:"none"}}>{l}</a>)}</div>
         <span>© 2026 Unmaskr Limited. All rights reserved.</span>
