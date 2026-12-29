@@ -137,6 +137,10 @@ const GlobalStyles = () => (
     .spin{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,0.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;}
     .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}
     .tap{min-height:44px;min-width:38px;}
+    @keyframes tabIn{from{opacity:0;transform:translateX(-6px);}to{opacity:1;transform:translateX(0);}}
+    .tabLabel{animation:tabIn .25s ease both;}
+    .tab-pill:not([aria-current]):hover{background:rgba(255,255,255,0.12)!important;}
+    body:has(.bottom-tabs){padding-bottom:calc(98px + env(safe-area-inset-bottom));}
     .step-n{position:absolute;top:14px;right:18px;font-size:3.8rem;font-weight:800;color:rgba(0,0,0,0.06);line-height:1;}
     .step-n::before{content:attr(data-n);}
     button:focus-visible,a:focus-visible,summary:focus-visible,[role="button"]:focus-visible,[role="switch"]:focus-visible{outline:3px solid #ff5c3a!important;outline-offset:2px;}
@@ -311,28 +315,33 @@ const NotificationBell = ({ userId, goTo }) => {
   );
 };
 
+const TABS = [
+  {k:"inbox",I:Icons.inbox,label:"Inbox"},
+  {k:"stats",I:Icons.stats,label:"Stats"},
+  {k:"wallet",I:Icons.wallet,label:"Wallet"},
+  {k:"games",I:Icons.games,label:"Games"},
+  {k:"settings",I:Icons.settings,label:"Settings"},
+];
 const AppNav = ({ goTo, active, userId }) => (
-  <nav style={{position:"sticky",top:0,zIndex:100,display:"flex",alignItems:"center",justifyContent:"space-between",padding:"14px 24px",background:"rgba(250,250,248,0.94)",backdropFilter:"blur(14px)",borderBottom:"1px solid rgba(0,0,0,0.07)"}}>
-    <div style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer"}} onClick={()=>goTo("inbox")}>
-      <LogoFull height={26}/>
-    </div>
-    <div style={{display:"flex",gap:4,alignItems:"center"}}>
-      {[
-        {k:"inbox",I:Icons.inbox,label:"Inbox"},
-        {k:"stats",I:Icons.stats,label:"Stats"},
-        {k:"wallet",I:Icons.wallet,label:"Wallet"},
-        {k:"games",I:Icons.games,label:"Games"},
-        {k:"settings",I:Icons.settings,label:"Settings"},
-      ].map(({k,I,label})=>(
-        <React.Fragment key={k}>
-          {k==="settings" && <NotificationBell userId={userId} goTo={goTo}/>}
-          <button className="tab-btn tap" onClick={()=>goTo(k)} title={label} aria-label={label} aria-current={active===k?"page":undefined} style={{padding:"8px",borderRadius:10,border:"none",background:active===k?"#0e0e0e":"transparent",color:active===k?"white":"#555",cursor:"pointer",transition:"all 0.2s",display:"flex",alignItems:"center",justifyContent:"center"}}>
-            <I s={20} c={active===k?"white":"#555"}/>
+  <>
+    <header style={{position:"sticky",top:0,zIndex:100,display:"flex",alignItems:"center",justifyContent:"space-between",padding:"calc(12px + env(safe-area-inset-top)) 20px 12px",background:"rgba(250,250,248,0.94)",backdropFilter:"blur(14px)",borderBottom:"1px solid rgba(0,0,0,0.07)"}}>
+      <div style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer"}} onClick={()=>goTo("inbox")}>
+        <LogoFull height={26}/>
+      </div>
+      <NotificationBell userId={userId} goTo={goTo}/>
+    </header>
+    <div role="navigation" aria-label="Main" className="bottom-tabs" style={{position:"fixed",left:"50%",transform:"translateX(-50%)",bottom:"calc(14px + env(safe-area-inset-bottom))",zIndex:150,width:"calc(100% - 28px)",maxWidth:400,display:"flex",justifyContent:"space-between",alignItems:"center",padding:8,borderRadius:999,background:"#0e0e0e",boxShadow:"0 14px 40px rgba(0,0,0,0.35), 0 0 36px rgba(255,92,58,0.16), inset 0 0 0 1px rgba(255,255,255,0.08)"}}>
+      {TABS.map(({k,I,label})=>{
+        const on = active===k;
+        return (
+          <button key={k} onClick={()=>goTo(k)} aria-label={label} aria-current={on?"page":undefined} className="tab-pill" style={{display:"flex",alignItems:"center",justifyContent:"center",gap:on?8:0,height:48,width:on?"auto":48,padding:on?"0 18px 0 14px":0,borderRadius:999,border:"none",cursor:"pointer",background:on?"#ffffff":"transparent",color:on?"#0e0e0e":"#ffffff",transition:"background .25s ease"}}>
+            <I s={22} c={on?"#0e0e0e":"#ffffff"}/>
+            {on && <span className="tabLabel" style={{fontSize:"0.9rem",fontWeight:700,whiteSpace:"nowrap"}}>{label}</span>}
           </button>
-        </React.Fragment>
-      ))}
+        );
+      })}
     </div>
-  </nav>
+  </>
 );
 // ── DATA ───────────────────────────────────────────────────────────────────────
 // Pricing rule (per Raph): named "good economy" countries get their own/USD tier.
@@ -1142,17 +1151,6 @@ const Landing = ({ goTo }) => {
 };
 // ── SIGNUP ─────────────────────────────────────────────────────────────────────
 const Signup = ({ goTo, onSignupComplete, signupsDisabled }) => {
-  if (signupsDisabled) return (
-    <div style={{minHeight:"100vh",background:"#fafaf8",display:"flex",alignItems:"center",justifyContent:"center",padding:"40px 24px",textAlign:"center"}}>
-      <div style={{maxWidth:380}}>
-        <LogoMask size={48}/>
-        <h2 className="syne" style={{fontSize:"1.6rem",fontWeight:800,marginTop:20,marginBottom:12}}>Signups paused</h2>
-        <p style={{color:"#5f5f5f",fontSize:"0.9rem",lineHeight:1.7,marginBottom:24,fontWeight:300}}>We're not accepting new signups right now. Please check back soon.</p>
-        <Btn onClick={()=>goTo("landing")} style={{width:"100%"}}>Back to homepage</Btn>
-      </div>
-    </div>
-  );
-
   const [step,setStep] = useState(1);
   const [form,setForm] = useState({name:"",username:"",email:"",password:"",dob:"",gender:"",ageGroup:"",country:"NG",dobConfirmed:false});
   const [pwErr,setPwErr] = useState("");
@@ -1275,6 +1273,17 @@ const Signup = ({ goTo, onSignupComplete, signupsDisabled }) => {
     const { error } = await supabase.auth.resend({ type: "signup", email: form.email });
     setResendMsg(error ? "Couldn't resend — try again shortly." : "New code sent!");
   };
+
+  if (signupsDisabled) return (
+    <div style={{minHeight:"100vh",background:"#fafaf8",display:"flex",alignItems:"center",justifyContent:"center",padding:"40px 24px",textAlign:"center"}}>
+      <div style={{maxWidth:380}}>
+        <LogoMask size={48}/>
+        <h2 className="syne" style={{fontSize:"1.6rem",fontWeight:800,marginTop:20,marginBottom:12}}>Signups paused</h2>
+        <p style={{color:"#5f5f5f",fontSize:"0.9rem",lineHeight:1.7,marginBottom:24,fontWeight:300}}>We're not accepting new signups right now. Please check back soon.</p>
+        <Btn onClick={()=>goTo("landing")} style={{width:"100%"}}>Back to homepage</Btn>
+      </div>
+    </div>
+  );
 
   if (needsConfirmation) return (
     <div style={{minHeight:"100vh",background:"#fafaf8",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"40px 24px"}}>
@@ -1608,9 +1617,16 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
   const [reportOpen,setReportOpen] = useState(false);
   const [reportSent,setReportSent] = useState(false);
   const [reportErr,setReportErr] = useState("");
+  const [blockState,setBlockState] = useState(null); // null | confirm | done | unknown | error
   const unread = messages.filter(m=>!m.read).length;
 
   // Sends the message to your admin Complaints queue (and flags it) so it gets reviewed
+  const blockSender = async () => {
+    const { error } = await supabase.rpc("block_sender", { p_message_id: String(activeMsg.id) });
+    if (error) { console.error("block_sender failed:", error); setBlockState(error.message?.includes("cannot_identify_sender") ? "unknown" : "error"); return; }
+    setBlockState("done");
+  };
+
   const sendReport = async (reason) => {
     setReportErr("");
     const { error } = await supabase.rpc("report_message", { p_message_id: String(activeMsg.id), p_reason: reason });
@@ -1637,7 +1653,7 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
     setActiveHints(getRandHints(msg.hints));
     setShowHints(msg.hints.length>0);
     setReplyText("");
-    setReportOpen(false); setReportSent(false); setReportErr("");
+    setReportOpen(false); setReportSent(false); setReportErr(""); setBlockState(null);
   };
 
   const [unlockError,setUnlockError] = useState("");
@@ -1783,7 +1799,7 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
           <p style={{fontSize:"1.05rem",lineHeight:1.75,textAlign:"center",color:"#0e0e0e",marginBottom:16}}>{activeMsg.text}</p>
           {activeMsg.reactions.length>0&&<div style={{textAlign:"center",marginBottom:12,fontSize:"1.2rem"}}>{activeMsg.reactions.join(" ")}</div>}
 
-          <div style={{display:"flex",justifyContent:"center",gap:10,marginBottom:20,position:"relative"}}>
+          <div style={{display:"flex",justifyContent:"center",flexWrap:"wrap",gap:10,marginBottom:20,position:"relative"}}>
             <div style={{position:"relative"}}>
               <button onClick={()=>setShowEmoji(p=>!p)} style={{padding:"8px 14px",borderRadius:50,border:"1.5px solid rgba(0,0,0,0.1)",background:"white",cursor:"pointer",fontSize:"0.85rem",fontWeight:500,display:"flex",alignItems:"center",gap:6}}>
                 <Icons.react s={14} c="#555"/>React
@@ -1796,7 +1812,24 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
             <button onClick={()=>{setReportOpen(o=>!o);setReportSent(false);setReportErr("");}} style={{padding:"8px 14px",borderRadius:50,border:"none",background:"transparent",cursor:"pointer",fontSize:"0.85rem",color:"#c93a18",fontWeight:500,display:"flex",alignItems:"center",gap:6}}>
               <Icons.flag s={14} c="#ff5c3a"/>Report
             </button>
+            <button onClick={()=>setBlockState(b=>b?null:"confirm")} style={{padding:"8px 14px",borderRadius:50,border:"none",background:"transparent",cursor:"pointer",fontSize:"0.85rem",color:"#5f5f5f",fontWeight:500,display:"flex",alignItems:"center",gap:6}}>
+              <Icons.lock s={14} c="#5f5f5f"/>Block
+            </button>
           </div>
+
+          {blockState && (
+            <div style={{background:"#f8f8f6",border:"1px solid rgba(0,0,0,0.1)",borderRadius:14,padding:"14px 16px",marginBottom:18}}>
+              {blockState==="confirm" && (<>
+                <p style={{fontSize:"0.85rem",lineHeight:1.6,marginBottom:12}}>Block this sender? They won't be able to message you again from the same device or email, and you still won't know who they are.</p>
+                <div style={{display:"flex",gap:8}}>
+                  <button onClick={blockSender} style={{padding:"9px 16px",borderRadius:50,border:"none",background:"#0e0e0e",color:"white",fontWeight:600,fontSize:"0.82rem",cursor:"pointer"}}>Block sender</button>
+                  <button onClick={()=>setBlockState(null)} style={{padding:"9px 16px",borderRadius:50,border:"1px solid rgba(0,0,0,0.15)",background:"white",fontSize:"0.82rem",cursor:"pointer"}}>Cancel</button>
+                </div></>)}
+              {blockState==="done" && <p role="status" style={{fontSize:"0.85rem",color:"#166534"}}>Sender blocked. They can't send you more messages.</p>}
+              {blockState==="unknown" && <p role="alert" style={{fontSize:"0.85rem",color:"#b91c1c"}}>We couldn't identify this sender, so they can't be blocked. Use Report if the message is abusive.</p>}
+              {blockState==="error" && <p role="alert" style={{fontSize:"0.85rem",color:"#b91c1c"}}>Couldn't block this sender. Please try again.</p>}
+            </div>
+          )}
 
           {reportOpen && (
             <div style={{background:"#fff8f0",border:"1px solid rgba(255,92,58,0.2)",borderRadius:14,padding:"14px 16px",marginBottom:18}}>
@@ -2609,17 +2642,6 @@ const shuffleQuestionOptions = (questions) => questions.map(item => {
   return { q: item.q, options: shuffled, correctIndex: shuffled.indexOf(correctText) };
 });
 const GameLobby = ({ goTo, frozen=false, joinCode, userId, userName }) => {
-  if (frozen) return (
-    <div style={{minHeight:"100vh",background:"#fafaf8",display:"flex",alignItems:"center",justifyContent:"center",padding:"40px 24px",textAlign:"center"}}>
-      <div style={{maxWidth:380}}>
-        <LogoMask size={48}/>
-        <h2 className="syne" style={{fontSize:"1.6rem",fontWeight:800,marginTop:20,marginBottom:12}}>Mystery Lobby paused</h2>
-        <p style={{color:"#5f5f5f",fontSize:"0.9rem",lineHeight:1.7,marginBottom:24,fontWeight:300}}>This game is temporarily unavailable. Check back soon.</p>
-        <Btn onClick={()=>goTo("games")} style={{width:"100%"}}>Back to games</Btn>
-      </div>
-    </div>
-  );
-
   const guestTokenRef = useRef(userId ? null : getGuestToken());
   const [phase,setPhase] = useState(joinCode ? "join" : "setup");
   const [guestName,setGuestName] = useState(userName || "");
@@ -2782,6 +2804,17 @@ const GameLobby = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     }, 3000);
     return () => clearInterval(interval);
   }, [phase, session]);
+
+  if (frozen) return (
+    <div style={{minHeight:"100vh",background:"#fafaf8",display:"flex",alignItems:"center",justifyContent:"center",padding:"40px 24px",textAlign:"center"}}>
+      <div style={{maxWidth:380}}>
+        <LogoMask size={48}/>
+        <h2 className="syne" style={{fontSize:"1.6rem",fontWeight:800,marginTop:20,marginBottom:12}}>Mystery Lobby paused</h2>
+        <p style={{color:"#5f5f5f",fontSize:"0.9rem",lineHeight:1.7,marginBottom:24,fontWeight:300}}>This game is temporarily unavailable. Check back soon.</p>
+        <Btn onClick={()=>goTo("games")} style={{width:"100%"}}>Back to games</Btn>
+      </div>
+    </div>
+  );
 
   const shareLink = `${window.location.origin}/join/${session?.lobby_code}`;
 
@@ -3003,17 +3036,6 @@ const makeStakeLobbyCode = () => "STAKE-"+Math.floor(1000+Math.random()*9000);
 const makeQuizLobbyCode = () => "QUIZ-"+Math.floor(1000+Math.random()*9000);
 
 const GameQuiz = ({ goTo, frozen=false, joinCode, userId, userName }) => {
-  if (frozen) return (
-    <div style={{minHeight:"100vh",background:"#0e0e0e",display:"flex",alignItems:"center",justifyContent:"center",padding:"40px 24px",textAlign:"center"}}>
-      <div style={{maxWidth:380}}>
-        <Icons.trophy s={48} c="#ffcd3c"/>
-        <h2 className="syne" style={{fontSize:"1.6rem",fontWeight:800,color:"white",marginTop:20,marginBottom:12}}>Quiz Clash paused</h2>
-        <p style={{color:"rgba(255,255,255,0.5)",fontSize:"0.9rem",lineHeight:1.7,marginBottom:24,fontWeight:300}}>This game is temporarily unavailable. Check back soon.</p>
-        <Btn onClick={()=>goTo("games")} style={{width:"100%",background:"#ff5c3a"}}>Back to games</Btn>
-      </div>
-    </div>
-  );
-
   const guestTokenRef = useRef(userId ? null : getGuestToken());
   const [phase,setPhase] = useState(joinCode ? "join" : "setup");
   const [guestName,setGuestName] = useState(userName || "");
@@ -3023,6 +3045,7 @@ const GameQuiz = ({ goTo, frozen=false, joinCode, userId, userName }) => {
   const [error,setError] = useState("");
   const [loading,setLoading] = useState(false);
   const [lobbyCopied,setLobbyCopied] = useState(false);
+  const [rematching,setRematching] = useState(false);
 
   const [selectedTopics,setSelectedTopics] = useState([]);
   const [difficulty,setDifficulty] = useState("medium");
@@ -3167,6 +3190,44 @@ const GameQuiz = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     }, 3000);
     return () => clearInterval(interval);
   }, [phase, session]);
+
+  if (frozen) return (
+    <div style={{minHeight:"100vh",background:"#0e0e0e",display:"flex",alignItems:"center",justifyContent:"center",padding:"40px 24px",textAlign:"center"}}>
+      <div style={{maxWidth:380}}>
+        <Icons.trophy s={48} c="#ffcd3c"/>
+        <h2 className="syne" style={{fontSize:"1.6rem",fontWeight:800,color:"white",marginTop:20,marginBottom:12}}>Quiz Clash paused</h2>
+        <p style={{color:"rgba(255,255,255,0.5)",fontSize:"0.9rem",lineHeight:1.7,marginBottom:24,fontWeight:300}}>This game is temporarily unavailable. Check back soon.</p>
+        <Btn onClick={()=>goTo("games")} style={{width:"100%",background:"#ff5c3a"}}>Back to games</Btn>
+      </div>
+    </div>
+  );
+
+  // Tie-breaker: a tied player opens a fresh 5-question lobby for the tied players only.
+  const startRematch = async () => {
+    if (rematching || !myPlayer) return;
+    setRematching(true); setError("");
+    const topScore = Math.max(0, ...players.map(p => p.score || 0));
+    const tiedPlayers = players.filter(p => (p.score || 0) === topScore);
+    const code = makeQuizLobbyCode();
+    const { data: ns, error: sErr } = await supabase.from("game_sessions").insert({
+      lobby_code: code, game_type:"stake_win", host_user_id: userId||null, host_name: myPlayer.display_name, max_players: tiedPlayers.length,
+      stake_amount: 0, topics: session.topics||[], difficulty: session.difficulty||"medium", question_count: 5,
+    }).select().single();
+    if (sErr) { console.error(sErr); setError("Couldn't set up the tie-breaker. Please try again."); setRematching(false); return; }
+    const { data: claimed, error: uErr } = await supabase.from("game_sessions").update({ rematch_code: code }).eq("id", session.id).is("rematch_code", null).select();
+    if (uErr) { console.error(uErr); setError("Couldn't set up the tie-breaker. Please try again."); setRematching(false); return; }
+    if (!claimed || claimed.length === 0) {
+      const { data: cur } = await supabase.from("game_sessions").select("*").eq("id", session.id).single();
+      if (cur) setSession(cur);
+      setRematching(false);
+      return;
+    }
+    const { data: hp } = await supabase.from("game_players").insert({ session_id: ns.id, user_id: userId||null, guest_token: guestTokenRef.current, display_name: myPlayer.display_name, is_host: true }).select().single();
+    setSelectedTopics(session.topics||[]); setDifficulty(session.difficulty||"medium"); setQuestionCount(5);
+    setQIndex(0); setMyScore(0); setAnswered(null); setShowAnswer(false); setMyQuestions([]);
+    setSession(ns); setMyPlayer(hp); setPlayers(hp ? [hp] : []);
+    setRematching(false); setPhase("lobby");
+  };
 
   const shareLink = `${window.location.origin}/join-quiz/${session?.lobby_code}`;
 
@@ -3381,6 +3442,20 @@ const GameQuiz = ({ goTo, frozen=false, joinCode, userId, userName }) => {
               </div>
             ))}
           </div>
+          {isTie && (
+            <div style={{background:"white",border:"1px solid rgba(0,0,0,0.08)",borderRadius:16,padding:"16px 18px",marginBottom:16,textAlign:"center"}}>
+              <p style={{fontWeight:600,marginBottom:6}}>Settle it with a tie-breaker</p>
+              <p style={{fontSize:"0.83rem",color:"#5f5f5f",lineHeight:1.6,marginBottom:12}}>{tied.map(p=>p.display_name).join(" and ")} play 5 new questions.</p>
+              {(()=>{ const iAmTied = tied.some(p=>p.id===myPlayer?.id);
+                if (session.rematch_code) return iAmTied
+                  ? <Btn onClick={()=>{window.location.href=`/join-quiz/${session.rematch_code}`;}} style={{width:"100%",justifyContent:"center"}}>Join the tie-breaker</Btn>
+                  : <p style={{fontSize:"0.83rem",color:"#5f5f5f"}}>The tie-breaker is being played now.</p>;
+                return iAmTied
+                  ? <Btn onClick={startRematch} disabled={rematching} style={{width:"100%",justifyContent:"center"}}>{rematching?"Setting up...":"Start tie-breaker"}</Btn>
+                  : <p style={{fontSize:"0.83rem",color:"#5f5f5f"}}>Only the tied players can start it.</p>; })()}
+              {error && <p role="alert" style={{color:"#ef4444",fontSize:"0.82rem",marginTop:10}}>{error}</p>}
+            </div>
+          )}
           <Btn onClick={()=>goTo("games")} style={{width:"100%"}}>Back to games</Btn>
         </div>
       </div>
@@ -3518,6 +3593,21 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
     const { error } = await supabase.from("profiles").update({ accept_messages: next }).eq("id", userId);
     if (error) { setAcceptMsgs(!next); setSwitchErr("Couldn't save. Please try again."); }
   };
+  const [emailPrefs,setEmailPrefs] = useState(null);
+  const [prefErr,setPrefErr] = useState("");
+  useEffect(() => {
+    if (!userId) return;
+    supabase.from("profiles").select("email_new_message,email_hint_earning").eq("id", userId).single().then(({ data, error }) => {
+      if (error) setPrefErr("Couldn't load your settings."); else setEmailPrefs({ email_new_message: data.email_new_message !== false, email_hint_earning: data.email_hint_earning !== false });
+    });
+  }, [userId]);
+  const togglePref = async (key) => {
+    if (!emailPrefs) return;
+    const next = !emailPrefs[key];
+    setEmailPrefs(p => ({ ...p, [key]: next })); setPrefErr("");
+    const { error } = await supabase.from("profiles").update({ [key]: next }).eq("id", userId);
+    if (error) { setEmailPrefs(p => ({ ...p, [key]: !next })); setPrefErr("Couldn't save. Please try again."); }
+  };
   const [contactSubject,setContactSubject] = useState("Payment issue");
   const [contactMessage,setContactMessage] = useState("");
   const [contactSubmitting,setContactSubmitting] = useState(false);
@@ -3623,6 +3713,7 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
     {key:"help",icon:<Icons.help s={18} c="#555"/>,label:"Help & FAQ",desc:"Common questions answered"},
     {key:"contact",icon:<Icons.chat s={18} c="#555"/>,label:"Contact Support",desc:"Get help from our team"},
     {key:"privacy",icon:<Icons.shield s={18} c="#555"/>,label:"Privacy & Safety",desc:"Messages and account deletion"},
+    {key:"notifications",icon:<Icons.bell s={18} c="#555"/>,label:"Notifications",desc:"Choose which emails you get"},
     {key:"terms",icon:<Icons.doc s={18} c="#555"/>,label:"Terms & Privacy",desc:"Read our policies"},
     {key:"account",icon:<Icons.mail s={18} c="#555"/>,label:"Account Details",desc:"Change email address"},
     {key:"password",icon:<Icons.lock s={18} c="#555"/>,label:"Change Password",desc:"Update your password"},
@@ -3748,6 +3839,19 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
     </SubPage>
   );
 
+  if(sec==="notifications") return (
+    <SubPage title="Notifications" onBack={()=>setSec(null)}>
+      <p style={{fontSize:"0.85rem",color:"#5f5f5f",lineHeight:1.6,marginBottom:8}}>Choose which emails Unmaskr sends you. Everything still shows in the bell inside the app.</p>
+      {[{k:"email_new_message",l:"New messages",d:"An email when someone sends you a message, at most one every 30 minutes"},{k:"email_hint_earning",l:"Hint purchases",d:"An email when you earn from a hint on a message you sent"}].map(item=>(
+        <div key={item.k} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:14,padding:"18px 0",borderBottom:"1px solid rgba(0,0,0,0.06)"}}>
+          <div><p style={{fontWeight:500,marginBottom:4,fontSize:"0.92rem"}}>{item.l}</p><p style={{fontSize:"0.8rem",color:"#6b6b6b"}}>{item.d}</p></div>
+          <Tog on={emailPrefs?emailPrefs[item.k]:false} onToggle={()=>togglePref(item.k)} label={item.l}/>
+        </div>
+      ))}
+      {prefErr && <p role="alert" style={{color:"#ef4444",fontSize:"0.82rem",marginTop:12}}>{prefErr}</p>}
+    </SubPage>
+  );
+
   if(sec==="terms") return <Terms goTo={goTo} fromSend={false}/>;
 
   return (
@@ -3824,6 +3928,7 @@ const FAQS = {
     ["Are hints accurate?","Not always. Senders without an account type their own details, so treat hints as fun, not proof."],
     ["Can I earn from messages I send?","Yes. If you send while logged in and a hint is bought, you get 50% of the price."],
     ["How do I report a message?","Open it and tap Report."],
+    ["Can I block someone?","Open the message and tap Block. That sender can't message you again from the same device or email, and you still won't know who it was. Someone who switches device could write again, so use Report for abuse."],
   ],
   "Wallet": [
     ["How do I top up?","Go to Wallet, then Top up. The minimum is ₦100. Send the exact amount shown within 30 minutes. A 1.5% payment fee is added."],
