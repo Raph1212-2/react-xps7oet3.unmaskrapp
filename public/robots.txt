@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /inbox
+Disallow: /wallet
+Disallow: /settings
+Disallow: /stats
+Disallow: /games
+Disallow: /join/
+Disallow: /join-quiz/
+Disallow: /gift/
+
+Sitemap: https://unmaskr.site/sitemap.xml
