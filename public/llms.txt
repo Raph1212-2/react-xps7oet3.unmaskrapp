@@ -1,0 +1,10 @@
+# Unmaskr
+
+> Unmaskr gives you a personal link where friends can send you anonymous messages. Senders never reveal their identity. Receivers can react, reply, unlock vague hints about the sender, collect Gift Box messages that stay locked until a chosen date, and play free games with friends.
+
+## Pages
+
+- [Home](https://unmaskr.site/): What Unmaskr is and how to create a link
+- [Help](https://unmaskr.site/help): Questions and answers about messages, hints, wallet and games
+- [Terms](https://unmaskr.site/terms): Terms and conditions
+- [Privacy](https://unmaskr.site/privacy): Privacy policy
