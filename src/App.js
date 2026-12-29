@@ -137,6 +137,8 @@ const GlobalStyles = () => (
     .spin{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,0.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;}
     .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}
     .tap{min-height:44px;min-width:38px;}
+    .step-n{position:absolute;top:14px;right:18px;font-size:3.8rem;font-weight:800;color:rgba(0,0,0,0.06);line-height:1;}
+    .step-n::before{content:attr(data-n);}
     button:focus-visible,a:focus-visible,summary:focus-visible,[role="button"]:focus-visible,[role="switch"]:focus-visible{outline:3px solid #ff5c3a!important;outline-offset:2px;}
     input:focus-visible,textarea:focus-visible,select:focus-visible{box-shadow:0 0 0 3px rgba(255,92,58,0.35);}
     @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important;}.sk{animation:none!important;}}
@@ -1084,7 +1086,7 @@ const Landing = ({ goTo }) => {
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(230px,1fr))",gap:20,marginTop:56}}>
           {[{n:"01",icon:<Icons.copy s={22} c="white"/>,t:"Claim your link",d:"Pick a username and your page goes live at unmaskr.site/yourname."},{n:"02",icon:<Icons.share s={22} c="white"/>,t:"Post it where your people are",d:"Add it to your WhatsApp status or Instagram bio. Anyone can write to you without making an account."},{n:"03",icon:<Icons.chat s={22} c="white"/>,t:"Read, react, reply",d:"Messages land in your inbox. React, reply, share one as an image, or unlock a hint."}].map(s=>(
             <div key={s.n} style={{background:"#f3f2ef",borderRadius:18,padding:"32px 28px",position:"relative",overflow:"hidden"}}>
-              <div className="syne" style={{position:"absolute",top:14,right:18,fontSize:"3.8rem",fontWeight:800,color:"rgba(0,0,0,0.06)",lineHeight:1}}>{s.n}</div>
+              <div className="syne step-n" data-n={s.n} aria-hidden="true"/>
               <div style={{width:46,height:46,borderRadius:13,background:"#0e0e0e",display:"flex",alignItems:"center",justifyContent:"center",marginBottom:18}}>{s.icon}</div>
               <h3 className="syne" style={{fontSize:"1.05rem",fontWeight:700,marginBottom:10}}>{s.t}</h3>
               <p style={{fontSize:"0.88rem",color:"#666",lineHeight:1.65,fontWeight:300}}>{s.d}</p>
