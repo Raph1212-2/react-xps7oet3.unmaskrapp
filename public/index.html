@@ -7,7 +7,7 @@
     <meta property="og:url" content="https://unmaskr.site" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0e0e0e" />
     <meta name="description" content="Unmaskr — anonymous messages, reimagined" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
@@ -20,23 +20,18 @@
     <meta name="apple-mobile-web-app-title" content="Unmaskr" />
     <title>unmaskr</title>
     <script>
-      // Safety net: if something goes wrong before React even mounts (a
-      // script fails to load, a syntax error, etc.), show the real error as
-      // text instead of leaving a blank screen with no clue what happened.
-      window.addEventListener('error', function (e) {
+      // Safety net: if the app can't start at all (a script fails to load, for
+      // example) show a friendly message instead of a blank screen. The real
+      // error goes to the console for developers.
+      function showLoadFailure(detail) {
+        console.error('Unmaskr failed to load:', detail);
         var root = document.getElementById('root');
         if (root && !root.hasChildNodes()) {
-          root.innerHTML = '<div style="font-family:monospace;padding:24px;color:#ef4444;background:#fff;white-space:pre-wrap;font-size:13px;">Something failed to load:\n\n' +
-            (e.message || 'Unknown error') + '\n' + (e.filename ? (e.filename + ':' + e.lineno) : '') + '</div>';
+          root.innerHTML = '<div style="font-family:Arial,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:#fafaf8;color:#0e0e0e"><div style="max-width:340px"><h1 style="font-size:1.4rem;margin-bottom:10px">Something went wrong</h1><p style="color:#555;line-height:1.6;margin-bottom:20px">Unmaskr could not load. Check your connection and try again.</p><button onclick="location.reload()" style="background:#0e0e0e;color:#fff;border:0;border-radius:50px;padding:14px 28px;font-size:1rem;cursor:pointer">Reload</button></div></div>';
         }
-      });
-      window.addEventListener('unhandledrejection', function (e) {
-        var root = document.getElementById('root');
-        if (root && !root.hasChildNodes()) {
-          root.innerHTML = '<div style="font-family:monospace;padding:24px;color:#ef4444;background:#fff;white-space:pre-wrap;font-size:13px;">Something failed to load:\n\n' +
-            (e.reason && e.reason.message ? e.reason.message : String(e.reason)) + '</div>';
-        }
-      });
+      }
+      window.addEventListener('error', function (e) { showLoadFailure(e.message); });
+      window.addEventListener('unhandledrejection', function (e) { showLoadFailure(e.reason); });
     </script>
   </head>
   <body>
