@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "./supabaseClient";
 
-// ── helpers ────────────────────────────────────────────────────────────────
 const GiftIcon = ({ size = 22, color = "currentColor" }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
     <rect x="3" y="8" width="18" height="4" rx="1" />
@@ -21,10 +20,23 @@ const getToken = () => {
   }
 };
 
-// Whole-word filter: catches the word and its endings (e.g. "fucking")
-// but never touches ordinary words like "class" or "pass".
-const BAD_RE = /\b(fuck|shit|bitch|bastard)\w*\b/gi;
-const clean = (t) => t.replace(BAD_RE, (m) => m[0] + "*".repeat(m.length - 1));
+const BAD_WORDS = [
+  "sex","nude","naked","porn","xxx","dick","pussy","cock","boob","vagina","penis","horny","fuck","motherfucker","blowjob","cum","orgasm","masturbate","slut","whore","hoe","ashawo","tits","nipple",
+  "shit","bullshit","bitch","bastard","asshole","ass","damn","crap","idiot","stupid","fool","foolish","moron","dumb","useless","ugly","retard","cunt","prick","twat","wanker","olodo","mumu","oloshi",
+  "kill","murder","stab","rape","rapist","strangle","behead","slaughter","assassinate","kidnap","suicide","bomb","poison",
+];
+const BAD_PHRASES = ["go and die","go die","hope you die","you will die","shoot you","beat you up","hang yourself","cut yourself","hurt you"];
+const SUB = { a:"[a@4]", e:"[e3]", i:"[i1!]", o:"[o0]", u:"u" };
+const toPattern = (w) => w.replace(/(.)\1*/g, (run, c) => SUB[c] ? `${SUB[c]}{${run.length},}` : c === " " ? "\\s+" : `${c}{${run.length}}`);
+const forms = (w) => {
+  const last = w[w.length - 1];
+  let f = `${toPattern(w)}(?:(?:${last})?(?:ed|er|ers|ing|in|y)|s|es)?`;
+  if (last === "e") f += `|${toPattern(w.slice(0, -1))}(?:ing|ed|er|ers)`;
+  return f;
+};
+const BAD_RE = new RegExp(`(^|[^a-z0-9])(${[...BAD_PHRASES.map(toPattern), ...BAD_WORDS.map(forms)].join("|")})(?![a-z0-9])`, "gi");
+export const filterText = (text) => text.replace(BAD_RE, (m, before, word) => before + word.replace(/[aeiou@0134!]/gi, "*"));
+const clean = filterText;
 
 const nextDate = (month, day) => {
   const now = new Date();
@@ -34,7 +46,6 @@ const nextDate = (month, day) => {
 };
 
 const nthSunday = (year, month, n) => new Date(year, month, 1 + ((7 - new Date(year, month, 1).getDay()) % 7) + (n - 1) * 7);
-// Mothering Sunday is three weeks before Easter Sunday
 const motheringSunday = (y) => {
   const a = y % 19, b = Math.floor(y / 100), c = y % 100;
   const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
@@ -97,7 +108,6 @@ const Tiles = ({ target, now }) => {
 
 const linkFor = (code) => `${window.location.origin}/gift/${code}`;
 
-// ── OWNER SCREEN (logged in): create boxes, share links, open gifts ─────────
 export function GiftBoxScreen({ goTo, userId, ui }) {
   const { Btn, Inp, Icons, AppNav, Modal, Tag } = ui;
   const now = useNow();
@@ -288,7 +298,6 @@ export function GiftBoxScreen({ goTo, userId, ui }) {
   );
 }
 
-// ── SEND SCREEN (public link /gift/CODE): leave a gift ──────────────────────
 export function GiftSendScreen({ goTo, code, ui, userId }) {
   const { Btn, Inp, Icons, LogoFull } = ui;
   const now = useNow();
