@@ -37,6 +37,13 @@ module.exports = function handler(req, res) {
       image: `${SITE}/og-games.png`,
     };
     path = `/join/${safeCode}`;
+  } else if (type === "quiz" && safeCode) {
+    meta = {
+      title: "You're invited to Quiz Clash",
+      description: "Same questions, highest score wins. Join the game.",
+      image: `${SITE}/og-games.png`,
+    };
+    path = `/join-quiz/${safeCode}`;
   } else if (type === "gift" && safeCode) {
     meta = {
       title: "Leave me a gift message on Unmaskr",
