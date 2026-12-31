@@ -1,23 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { supabase } from './supabaseClient';
-import { GiftBoxScreen, GiftSendScreen } from './GiftBox';
-// The share-image card needs a logo it can draw onto a canvas. It is built from
-// the same SVG mask used everywhere else (white version), so it can't be corrupted
-// the way the old embedded PNG could.
+import { GiftBoxScreen, GiftSendScreen, filterText } from './GiftBox';
 const logoMaskWhite = "data:image/svg+xml;charset=utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 100 100"><rect x="8" y="8" width="60" height="60" rx="16" fill="#ffffff" opacity="0.32"/><rect x="24" y="24" width="60" height="60" rx="16" fill="#ffffff" opacity="0.68"/><rect x="40" y="40" width="44" height="44" rx="12" fill="#ff5c3a"/></svg>');
-// triviaQuestions.js and triviaQuestionsNew.js are loaded lazily now, only
-// when someone actually opens Quiz Clash — see loadQuestionBank() below.
-// ── REAL LOGO (from brand asset) ────────────────────────────────────────────────
-// LogoMask = just the mask icon. LogoFull = mask + "unmaskr" wordmark lockup.
-// Use variant="white" on dark backgrounds, default (black) on light backgrounds.
-// The mask is drawn directly as an SVG. It can't fail to load and shows the same
-// way on every page.
-// Logo concept 9 ("layers peeling back") — three rounded squares, offset and
-// overlapping, with the brightest orange one always on top as the "thing
-// being revealed." Back/middle layers use the ink color (black or white,
-// via `variant`) at two opacity levels so the depth effect works on both
-// light and dark backgrounds; the front layer stays solid brand orange
-// either way, since that's the one color meant to read the same everywhere.
 const LogoMask = ({ size=24, variant="black", style={} }) => {
   const ink = variant==="white" ? "#ffffff" : "#0e0e0e";
   return (
@@ -29,9 +13,6 @@ const LogoMask = ({ size=24, variant="black", style={} }) => {
   );
 };
 
-// Composed from the mask icon + styled wordmark text (rather than a separate
-// full-lockup image file) — one less asset to keep in sync, and it can't go
-// stale/corrupt the way an embedded binary blob can.
 const LogoFull = ({ height=24, variant="black", style={} }) => (
   <div style={{ display:"flex", alignItems:"center", gap:height*0.32, ...style }}>
     <LogoMask size={height} variant={variant}/>
@@ -39,7 +20,6 @@ const LogoFull = ({ height=24, variant="black", style={} }) => (
   </div>
 );
 
-// ── LUCIDE-STYLE SVG ICONS ─────────────────────────────────────────────────────
 const Icon = ({ d, size=20, color="currentColor", strokeWidth=1.8 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
     {Array.isArray(d) ? d.map((p,i)=><path key={i} d={p}/>) : <path d={d}/>}
@@ -151,7 +131,6 @@ const GlobalStyles = () => (
     @media(max-width:480px){h1{font-size:clamp(2rem,8vw,3rem)!important;}}
   `}</style>
 );
-// ── SHARED UI ──────────────────────────────────────────────────────────────────
 const Btn = ({ children, onClick, style={}, disabled, outline }) => (
   <button onClick={onClick} disabled={disabled} className={outline?"btn-o":"btn-p"} style={{
     padding:"13px 28px",borderRadius:50,border:outline?"1.5px solid rgba(0,0,0,0.2)":"none",
@@ -196,12 +175,6 @@ const Tog = ({ on, onToggle, label }) => (
 );
 const Tag = ({ text }) => <p style={{fontSize:"0.72rem",fontWeight:600,letterSpacing:"0.12em",textTransform:"uppercase",color:"#c93a18",marginBottom:14}}>{text}</p>;
 
-// Defined here at module level (not inside Settings) on purpose — a component
-// defined inside another component's body gets recreated on every render of
-// its parent, which makes React tear down and rebuild the whole subtree
-// (including any <input> inside it) on every keystroke, dropping focus and
-// dismissing the mobile keyboard after each letter. Keeping it stable here
-// fixes exactly that.
 const SubPage = ({title,onBack,children}) => (
   <div style={{minHeight:"100vh",background:"#fafaf8"}}>
     <div style={{padding:"20px 28px",display:"flex",alignItems:"center",gap:16,borderBottom:"1px solid rgba(0,0,0,0.07)",position:"sticky",top:0,background:"#fafaf8",zIndex:10}}>
@@ -229,12 +202,6 @@ const Avatar = ({ size=36, bg="#0e0e0e", iconColor="white", iconSize }) => (
   </div>
 );
 
-// ── NOTIFICATIONS ──────────────────────────────────────────────────────────────
-// Real, database-backed notifications — created by Postgres triggers (see the
-// SQL supplied alongside this file) whenever a message arrives, a hint you
-// posted earns you money, a deposit/withdrawal is confirmed, or an admin
-// replies to your support message. This bell is the only place users see
-// them; there is no separate push/email delivery for these yet.
 const NOTIF_ICONS = {
   new_message: Icons.chat,
   hint_earning: Icons.money,
@@ -259,7 +226,6 @@ const NotificationBell = ({ userId, goTo }) => {
 
   useEffect(() => { fetchNotifs(); }, [userId]);
 
-  // New notifications show up live, without a refresh
   useEffect(() => {
     if (!userId) return;
     const channel = supabase.channel(`notifications-${userId}`)
@@ -406,21 +372,18 @@ const AppNav = ({ goTo, active, userId }) => {
     </>
   );
 };
-// ── DATA ───────────────────────────────────────────────────────────────────────
-// Pricing rule (per Raph): named "good economy" countries get their own/USD tier.
-// Every other country defaults to the Nigerian rate (same tier + currency as NG).
 const CURRENCIES = {
   NG:{code:"NGN",symbol:"₦",hints:[100,150,200],stakeMin:200,stakeMax:1000000},
   US:{code:"USD",symbol:"$",hints:[0.4,0.8,1.2],stakeMin:1,stakeMax:1000},
   GB:{code:"GBP",symbol:"£",hints:[0.3,0.6,1.0],stakeMin:1,stakeMax:800},
 };
-const GOOD_ECONOMY_USD = ["CA","AU","DE","FR"]; // ride the USD tier alongside the US
+const GOOD_ECONOMY_USD = ["CA","AU","DE","FR"];
 const getCurrency = (countryCode) => {
   if(countryCode==="NG") return CURRENCIES.NG;
   if(countryCode==="US") return CURRENCIES.US;
   if(countryCode==="GB") return CURRENCIES.GB;
   if(GOOD_ECONOMY_USD.includes(countryCode)) return CURRENCIES.US;
-  return CURRENCIES.NG; // Ghana, Kenya, South Africa, Other, and any unlisted country
+  return CURRENCIES.NG;
 };
 const COUNTRIES = [
   {name:"Nigeria",code:"NG",flag:"🇳🇬",phone:"+234"},
@@ -436,17 +399,12 @@ const COUNTRIES = [
   {name:"Other",code:"OTHER",flag:"🌍",phone:""},
 ];
 
-// Each hint only ever costs money when the sender actually supplied that piece
-// of data. "unspecified" is what the recipient sees for free when the sender
-// left it blank — no wallet debit, no transaction, ever, for that reveal.
 const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
-// Fuzzy-but-truthful hint generators — each always contains the real value
-// somewhere in the range/clue, but never states it outright.
 const monthRangeHint = (monthName) => {
   const idx = MONTH_NAMES.indexOf(monthName);
   if (idx === -1) return `This person may be born around ${monthName}.`;
-  const startOffset = [-2,-1,0][Math.floor(Math.random()*3)]; // true month lands at the start, middle, or end of the window
+  const startOffset = [-2,-1,0][Math.floor(Math.random()*3)];
   const startIdx = (idx + startOffset + 12) % 12;
   const endIdx = (startIdx + 2) % 12;
   return `This person may be born between ${MONTH_NAMES[startIdx]} and ${MONTH_NAMES[endIdx]}.`;
@@ -454,8 +412,8 @@ const monthRangeHint = (monthName) => {
 const ageRangeHint = (ageVal) => {
   const age = Number(ageVal);
   if (!age) return `This person may be around ${ageVal} years old.`;
-  const span = 2 + Math.floor(Math.random()*3); // 2-4 year window
-  const offset = Math.floor(Math.random()*(span+1)); // true age sits somewhere inside the window
+  const span = 2 + Math.floor(Math.random()*3);
+  const offset = Math.floor(Math.random()*(span+1));
   const start = Math.max(1, age - offset);
   return `This person may be between ${start} and ${start+span} years old.`;
 };
@@ -482,7 +440,6 @@ const ALL_HINTS = [
   {key:"frequency",label:"Frequency Hint",result:()=>"This person may have messaged you before.",unspecified:"The sender didn't specify this."},
 ];
 const getRandHints = (u=[]) => [...ALL_HINTS.filter(h=>!u.includes(h.key))].sort(()=>Math.random()-0.5).slice(0,3);
-// True only when the sender actually provided this specific piece of data.
 const isHintSpecified = (key, specified) => !!(specified && specified[key]);
 
 const TERMS = `TERMS AND CONDITIONS
@@ -660,20 +617,6 @@ We may update this policy. The date at the top shows when it was last changed, a
 12. CONTACT
 Email: support@unmaskr.site`;
 
-// ── PROFANITY FILTER ───────────────────────────────────────────────────────────
-const PROFANITY = ["fuck","shit","bitch","damn","ass","crap","bastard","idiot","stupid"];
-const SEXUAL_WORDS = ["sex","nude","naked","porn","xxx","dick","pussy","cock","boobs","vagina","penis","horny"];
-const filterText = (text, isMinor=false) => {
-  let result = text;
-  const words = isMinor ? [...PROFANITY, ...SEXUAL_WORDS] : PROFANITY;
-  words.forEach(w => {
-    const regex = new RegExp(w.replace(/[aeiou]/gi, '[aeiou*@0-9]?'), 'gi');
-    result = result.replace(regex, match => match.replace(/[aeiou]/gi, '*'));
-  });
-  return result;
-};
-
-// ── TRIVIA DATA BY TOPIC & DIFFICULTY ─────────────────────────────────────────
 const TRIVIA_TOPICS = [
   {key:"tech",label:"Tech & Science",icon:()=><Icons.globe s={16} c="#3b82f6"/>},
   {key:"med",label:"Medical Science",icon:()=><Icons.help s={16} c="#ef4444"/>},
@@ -702,9 +645,6 @@ const TRIVIA_TOPICS = [
   {key:"comics",label:"Comics",icon:()=><Icons.star s={16} c="#6366f1"/>},
   {key:"anime",label:"Anime & Manga",icon:()=><Icons.star s={16} c="#6366f1"/>},
 ];
-
-// ALL_QUESTIONS now lives in ./triviaQuestions.js (imported at the top of this file) —
-// 20 questions per topic per difficulty so long-time players see far fewer repeats.
 
 const mergeQuestionBanks = (a, b) => {
   const out = {};
@@ -743,12 +683,9 @@ const getQuestions = async (topics, difficulty, count) => {
   return [...pool].sort(()=>Math.random()-0.5).slice(0, Math.min(count, pool.length));
 };
 
-// ── OPEN TRIVIA DATABASE (opentdb.com, CC BY-SA 4.0) ──────────────────────────
-// Topics not listed here use only our own question bank.
 const OTDB = { tech:[17,18,30], politics:[24], entertainment:[11,14], history:[23,9], sports:[21], music:[12], geography:[22], popculture:[26,32], books:[10], theatre:[13], videogames:[15], boardgames:[16], maths:[19], mythology:[20], art:[25], animals:[27], vehicles:[28], comics:[29], anime:[31] };
 const shuffled = a => [...a].sort(()=>Math.random()-0.5);
 
-// Every call to the service goes through here, at least 5 seconds apart.
 let otdbLastCall = 0;
 const otdbGet = async (path) => {
   const wait = otdbLastCall + 5200 - Date.now();
@@ -763,7 +700,6 @@ const otdbGet = async (path) => {
   finally { clearTimeout(timer); }
 };
 
-// The session token stops this device getting the same online question twice.
 let otdbToken = null;
 const saveToken = (t) => { otdbToken = t; try { localStorage.setItem("unmaskr_otdb_token", t); } catch (e) {} };
 const getOtdbToken = async () => {
@@ -779,8 +715,8 @@ const fetchOpenTrivia = async (categoryId, difficulty, amount) => {
     return otdbGet(`api.php?amount=${amount}&category=${categoryId}${level}&type=multiple&encode=url3986${token?`&token=${token}`:""}`);
   };
   let data = await ask();
-  if (data?.response_code === 3) { saveToken(""); data = await ask(); }        // token expired: get a new one
-  else if (data?.response_code === 4) {                                        // all used up: start over
+  if (data?.response_code === 3) { saveToken(""); data = await ask(); }
+  else if (data?.response_code === 4) {
     await otdbGet(`api_token.php?command=reset&token=${otdbToken}`); data = await ask();
   }
   return (data?.results||[]).map(r => {
@@ -790,7 +726,6 @@ const fetchOpenTrivia = async (categoryId, difficulty, amount) => {
   });
 };
 
-// Up to 3 categories per game.
 const buildQuiz = async (topics, difficulty, count) => {
   const local = await getQuestions(topics, difficulty, count);
   const keys = topics.length ? topics : Object.keys(OTDB);
@@ -814,7 +749,6 @@ const THEMES = [
 ];
 
 const EMOJIS = ["❤️","🔥","😂","😭","🙌","✨","💯","👏","😍","🫶"];
-// ── RECEIPT MODAL ──────────────────────────────────────────────────────────────
 const ReceiptModal = ({ title, items, onClose }) => {
   const date = new Date().toLocaleString();
   return (
@@ -842,7 +776,6 @@ const ReceiptModal = ({ title, items, onClose }) => {
   );
 };
 
-// ── SHARE MODAL ────────────────────────────────────────────────────────────────
 const ShareModal = ({ message, ownerName, onClose }) => {
   const [copied,setCopied] = useState(false);
   const [generating,setGenerating] = useState(false);
@@ -853,12 +786,6 @@ const ShareModal = ({ message, ownerName, onClose }) => {
   const toTW = () => window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`,"_blank");
   const copyTxt = () => {navigator.clipboard?.writeText(shareText);setCopied(true);setTimeout(()=>setCopied(false),2000);};
 
-  // Draws the share card by hand, one instruction at a time — background,
-  // shapes, icon, then text — instead of asking a library to look at the
-  // page and recreate it. There is no "guessing" step here: whatever font,
-  // size, and position I tell the canvas to use is exactly what gets drawn,
-  // every single time. This is the actual fix for the text glitches, not
-  // just a better version of the same kind of fix.
   const wrapText = (ctx, text, maxWidth) => {
     const words = text.split(/\s+/);
     const lines = [];
@@ -878,7 +805,6 @@ const ShareModal = ({ message, ownerName, onClose }) => {
 
   const roundRectPath = (ctx, x, y, w, h, r) => {
     if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); return; }
-    // Manual fallback for older browsers without native roundRect support
     ctx.beginPath();
     ctx.moveTo(x + r, y);
     ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -903,20 +829,18 @@ const ShareModal = ({ message, ownerName, onClose }) => {
           document.fonts.load("800 16px 'DM Sans'"),
           document.fonts.load("600 16px 'DM Sans'"),
         ]);
-      } catch (e) { /* fonts.ready below still catches the rest */ }
+      } catch (e) { }
       if (document.fonts.ready) await document.fonts.ready;
     }
 
     const maskImg = await loadImage(logoMaskWhite);
 
-    const SCALE = 3;      // output resolution multiplier (retina-quality)
-    const W = 480;        // card width, in design pixels
+    const SCALE = 3;
+    const W = 480;
     const PAD_X = 24, PAD_Y = 34;
     const bubbleX = PAD_X, bubbleW = W - PAD_X*2;
     const bubblePadX = 22, bubblePadY = 26;
 
-    // First pass on a throwaway context: measure how tall the message will
-    // wrap to, so we know the full card height before drawing anything for real.
     const measureCanvas = document.createElement("canvas");
     const mctx = measureCanvas.getContext("2d");
     mctx.font = "600 17px 'DM Sans'";
@@ -935,7 +859,6 @@ const ShareModal = ({ message, ownerName, onClose }) => {
     const ctx = canvas.getContext("2d");
     ctx.scale(SCALE, SCALE);
 
-    // Card background + rounded outer edge (everything else clips to this)
     roundRectPath(ctx, 0, 0, W, H, 22);
     ctx.clip();
     const bg = ctx.createLinearGradient(0, 0, W*0.6, H);
@@ -945,7 +868,6 @@ const ShareModal = ({ message, ownerName, onClose }) => {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Decorative glow blobs
     const blob = (cx, cy, r, color) => {
       const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
       g.addColorStop(0, color);
@@ -957,7 +879,6 @@ const ShareModal = ({ message, ownerName, onClose }) => {
     blob(W+36-85, H+56-85, 85, "rgba(124,58,237,0.5)");
     blob(W+24-50, H*0.38, 50, "rgba(236,72,153,0.45)");
 
-    // Badge pill
     let y = PAD_Y;
     ctx.font = "700 11px 'DM Sans'";
     const badgeText = "ANONYMOUS MESSAGE";
@@ -975,7 +896,6 @@ const ShareModal = ({ message, ownerName, onClose }) => {
     ctx.textBaseline = "middle";
     ctx.fillText(badgeText, PAD_X + badgePadX + badgeIconSize + badgeGap, y + badgeH/2 + 1);
 
-    // White message bubble
     y += badgeH + badgeMarginBottom;
     roundRectPath(ctx, bubbleX, y, bubbleW, bubbleH, 18);
     ctx.save();
@@ -993,7 +913,6 @@ const ShareModal = ({ message, ownerName, onClose }) => {
       ctx.fillText(line, bubbleX + (bubbleW - lineW)/2, y + bubblePadY + 17*0.8 + i*lineHeight);
     });
 
-    // Bottom row: mask icon + "Send me one too" + link
     y += bubbleH + bubbleMarginBottom;
     const bottomIconSize = 22;
     ctx.drawImage(maskImg, PAD_X, y + (bottomRowH-bottomIconSize)/2 - 6, bottomIconSize, bottomIconSize);
@@ -1042,7 +961,6 @@ const ShareModal = ({ message, ownerName, onClose }) => {
           text:`Send me an anonymous message too — ${window.location.origin}/${ownerName||"yourname"}`,
         });
       } else {
-        // Fallback for browsers without file-sharing support (mostly desktop) — download instead
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url; a.download = "unmaskr-message.png";
@@ -1101,13 +1019,11 @@ const ShareModal = ({ message, ownerName, onClose }) => {
   );
 };
 
-// ── EMOJI PICKER ───────────────────────────────────────────────────────────────
 const EmojiPicker = ({ onPick, onClose }) => (
   <div style={{position:"absolute",bottom:"100%",left:0,background:"white",borderRadius:14,padding:"12px",boxShadow:"0 8px 30px rgba(0,0,0,0.15)",display:"flex",gap:8,flexWrap:"wrap",width:240,zIndex:50,marginBottom:8}}>
     {EMOJIS.map(e=>(<button key={e} aria-label={`React with ${e}`} onClick={()=>{onPick(e);onClose();}} style={{fontSize:"1.4rem",background:"none",border:"none",cursor:"pointer",padding:"4px",borderRadius:8,transition:"transform 0.15s"}}>{e}</button>))}
   </div>
 );
-// ── LANDING ────────────────────────────────────────────────────────────────────
 const Landing = ({ goTo }) => {
   const [vis,setVis] = useState(0);
   const msgs = [{t:"I’ve always admired how you carry yourself",tm:"just now"},{t:"You owe me gist 👀",tm:"2m ago"},{t:"Your laugh makes my whole day",tm:"5m ago"}];
@@ -1212,7 +1128,6 @@ const Landing = ({ goTo }) => {
     </div>
   );
 };
-// ── SIGNUP ─────────────────────────────────────────────────────────────────────
 const Signup = ({ goTo, onSignupComplete, signupsDisabled }) => {
   const [step,setStep] = useState(1);
   const [form,setForm] = useState({name:"",username:"",email:"",password:"",dob:"",gender:"",ageGroup:"",country:"NG",dobConfirmed:false});
@@ -1294,17 +1209,12 @@ const Signup = ({ goTo, onSignupComplete, signupsDisabled }) => {
     }
 
     if (data.session) {
-      // No email confirmation required — already fully signed in, so the
-      // profile can be saved right now (auth.uid() resolves correctly).
       const profileError = await saveProfileAndWallet(data.user.id);
       setLoading(false);
       if (profileError) { setSignupError("Couldn't save your profile: " + profileError.message); return; }
       onSignupComplete && onSignupComplete(form);
       goTo("inbox");
     } else {
-      // Confirmation required — NOT signed in yet, so saving the profile now
-      // would fail RLS (auth.uid() is null until the code is verified).
-      // Save it after verifyCode succeeds instead.
       setLoading(false);
       setNeedsConfirmation(true);
       setResendCooldown(90);
@@ -1321,7 +1231,6 @@ const Signup = ({ goTo, onSignupComplete, signupsDisabled }) => {
       setVerifying(false);
       return;
     }
-    // Now actually signed in — safe to save the profile.
     const profileError = await saveProfileAndWallet(data.user.id);
     setVerifying(false);
     if (profileError) { setOtpError("Couldn't save your profile: " + profileError.message); return; }
@@ -1330,7 +1239,7 @@ const Signup = ({ goTo, onSignupComplete, signupsDisabled }) => {
   };
 
   const resendCode = async () => {
-    if (resendCooldown > 0) return; // extra guard against rapid clicks/scripts, on top of the visible cooldown
+    if (resendCooldown > 0) return;
     setResendMsg("");
     setResendCooldown(90);
     const { error } = await supabase.auth.resend({ type: "signup", email: form.email });
@@ -1396,7 +1305,6 @@ const Signup = ({ goTo, onSignupComplete, signupsDisabled }) => {
     </div>
   );
 };
-// ── LOGIN ──────────────────────────────────────────────────────────────────────
 const Login = ({ goTo, onLoginComplete }) => {
   const [form,setForm] = useState({email:"",password:""});
   const [err,setErr] = useState("");
@@ -1412,8 +1320,6 @@ const Login = ({ goTo, onLoginComplete }) => {
       setLoading(false);
       return;
     }
-    // Check suspension immediately so a suspended user gets clear feedback
-    // right here, instead of a confusing flash of the app before being kicked out.
     const { data: prof } = await supabase.from("profiles").select("status").eq("id", data.user.id).single();
     if (prof?.status === "suspended") {
       await supabase.auth.signOut();
@@ -1451,7 +1357,6 @@ const Login = ({ goTo, onLoginComplete }) => {
   );
 };
 
-// ── FORGOT PASSWORD ────────────────────────────────────────────────────────────
 const ForgotPassword = ({ goTo }) => {
   const [step,setStep] = useState(1);
   const [email,setEmail] = useState("");
@@ -1545,7 +1450,6 @@ const ForgotPassword = ({ goTo }) => {
   );
 };
 
-// ── TERMS ──────────────────────────────────────────────────────────────────────
 const Terms = ({ goTo, fromSend, onAccept, kind="terms" }) => {
   const isPrivacy = kind==="privacy";
   return (
@@ -1562,7 +1466,6 @@ const Terms = ({ goTo, fromSend, onAccept, kind="terms" }) => {
   </div>
   );
 };
-// ── INBOX ──────────────────────────────────────────────────────────────────────
 const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hintsDisabled=false }) => {
   const cur = currency || CURRENCIES.NG;
   const [messages,setMessages] = useState([]);
@@ -1572,16 +1475,10 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
   const fetchMessages = () => {
     if (!userId) { setLoadingMsgs(false); return; }
     setLoadingMsgs(true);
-    // Runs through the database's get_inbox_messages() function instead of a raw
-    // select — the database itself withholds sender_email/age/name/gender for any
-    // hint you haven't paid for, so there's nothing sensitive to intercept anymore.
     setMsgLoadError("");
     supabase.rpc("get_inbox_messages")
       .then(({ data, error }) => {
         if (error) {
-          // Surfaced instead of silently showing "No messages yet" — the most
-          // common cause is that wallet-security.sql hasn't been run yet, so
-          // this database function doesn't exist.
           console.error("get_inbox_messages failed:", error);
           setMsgLoadError(error.message || "Couldn't load your messages.");
           setLoadingMsgs(false);
@@ -1612,17 +1509,16 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
   const [showEmoji,setShowEmoji] = useState(false);
   const [replyText,setReplyText] = useState("");
   const [replyStatus,setReplyStatus] = useState(null);
-  const [replying,setReplying] = useState(false); // null | "sent" | "emailed" | "error"
+  const [replying,setReplying] = useState(false);
   const [shareMsg,setShareMsg] = useState(null);
   const [receipt,setReceipt] = useState(null);
   const [unlocking,setUnlocking] = useState(false);
   const [reportOpen,setReportOpen] = useState(false);
   const [reportSent,setReportSent] = useState(false);
   const [reportErr,setReportErr] = useState("");
-  const [blockState,setBlockState] = useState(null); // null | confirm | done | unknown | error
+  const [blockState,setBlockState] = useState(null);
   const unread = messages.filter(m=>!m.read).length;
 
-  // Sends the message to your admin Complaints queue (and flags it) so it gets reviewed
   const blockSender = async () => {
     const { error } = await supabase.rpc("block_sender", { p_message_id: String(activeMsg.id) });
     if (error) { console.error("block_sender failed:", error); setBlockState(error.message?.includes("cannot_identify_sender") ? "unknown" : "error"); return; }
@@ -1636,7 +1532,6 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
     setReportSent(true);
   };
 
-  // Opens the phone's share sheet (WhatsApp, Instagram, Status...) with the user's link
   const shareMyLink = async () => {
     const url = `${window.location.origin}/${username}`;
     const text = "Send me an anonymous message on Unmaskr";
@@ -1665,12 +1560,6 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
     setUnlocking(true);
     setUnlockError("");
 
-    // The ENTIRE purchase — checking you haven't already unlocked it, working out
-    // the price, debiting your wallet, crediting the sender's, and recording both
-    // transactions — happens inside one database function now. The browser only
-    // ever says which hint on which message; it can no longer decide an amount or
-    // credit a wallet directly, and a double-tap can't charge you twice because the
-    // database itself rejects a hint that's already unlocked before touching money.
     const { data, error } = await supabase.rpc("purchase_hint", {
       p_message_id: activeMsg.id,
       p_hint_key: h.key,
@@ -1683,16 +1572,11 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
       if (error.message?.includes("insufficient_funds")) setUnlockError("Not enough wallet balance for this hint. Top up your wallet to continue.");
       else if (error.message?.includes("already_unlocked")) setUnlockError("You've already unlocked this hint.");
       else if (error.message?.includes("rate_limited")) setUnlockError("You're unlocking hints a little too fast — give it a minute and try again.");
-      // Shown instead of a generic message so we can actually see what's wrong,
-      // rather than guess — same fix as the inbox's earlier silent-failure bug.
       else setUnlockError(error.message || "Couldn't unlock this hint. Please try again.");
       return;
     }
 
     const updated = [...activeMsg.hints, h.key];
-    // The reveal text itself (a random range/phrasing) is cosmetic, not money, so
-    // it's still generated here and saved as a normal update — the database has
-    // already confirmed above that this hint is genuinely unlocked before we do this.
     const revealText = data?.charged ? h.result(data.value) : h.unspecified;
     const updatedTexts = { ...activeMsg.hintTexts, [h.key]: revealText };
     await supabase.from("messages").update({ hint_texts: updatedTexts }).eq("id", activeMsg.id);
@@ -1713,10 +1597,6 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
     setMessages(ms=>ms.map(m=>m.id===activeMsg.id?{...m,reactions:updated}:m));
   };
 
-  // The actual delivery (as a new anonymous message in the sender's own inbox,
-  // or an email if they gave one but have no account) happens entirely inside
-  // send_reply() in the database — the sender's real email never reaches this
-  // browser, same privacy guarantee as everywhere else sender data is handled.
   const sendReply = async () => {
     if(!replyText.trim()||replying) return;
     setReplying(true);
@@ -1940,7 +1820,6 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
     </div>
   );
 };
-// ── SEND PAGE ──────────────────────────────────────────────────────────────────
 const isDarkColor = (hex) => {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
   if (!m) return false;
@@ -1949,13 +1828,10 @@ const isDarkColor = (hex) => {
 };
 
 const SendPage = ({ goTo, params, receiverCurrency, userId, profile }) => {
-  // Logged-in senders never type details: hints use what's saved on their profile
   const loggedIn = !!(userId && profile);
 
-  // Optional: a guest who HAS an account verifies their email with a one-time code, which logs
-  // them in. Their saved profile is then used for hints, and they earn 50% of hint sales.
   const [earnEmail,setEarnEmail] = useState("");
-  const [earnStep,setEarnStep] = useState("idle");   // idle | code
+  const [earnStep,setEarnStep] = useState("idle");
   const [earnCode,setEarnCode] = useState("");
   const [earnBusy,setEarnBusy] = useState(false);
   const [earnErr,setEarnErr] = useState("");
@@ -1980,7 +1856,6 @@ const SendPage = ({ goTo, params, receiverCurrency, userId, profile }) => {
     const { error } = await supabase.auth.verifyOtp({ email: earnEmail.trim(), token: earnCode.trim(), type: "email" });
     setEarnBusy(false);
     if (error) { setEarnErr("That code is wrong or has expired."); return; }
-    // The login arrives through the app's auth listener, and this page switches to "logged in" by itself.
   };
   const username = params?.username||"yourname";
   const [recipientProfile,setRecipientProfile] = useState(null);
@@ -2190,7 +2065,6 @@ const SendPage = ({ goTo, params, receiverCurrency, userId, profile }) => {
   );
 };
 
-// ── STATS ──────────────────────────────────────────────────────────────────────
 const Stats = ({ goTo, userId }) => {
   const [loading,setLoading] = useState(true);
   const [totalMessages,setTotalMessages] = useState(0);
@@ -2275,7 +2149,6 @@ const timeAgoLite = (iso) => {
   if (hrs<24) return `${hrs}h ago`;
   return `${Math.floor(hrs/24)}d ago`;
 };
-// ── WALLET ─────────────────────────────────────────────────────────────────────
 const WithdrawDetails = ({ userId, onSaved }) => {
   const [name,setName] = useState("");
   const [gender,setGender] = useState("");
@@ -2344,7 +2217,6 @@ const Wallet = ({ goTo, currency, userId, userName, withdrawalsDisabled=false })
   };
   useEffect(() => { fetchWallet(); }, [userId]);
 
-  // Bank list for withdrawals (Bachs needs a bank code, so users pick from a list)
   const [banks,setBanks] = useState([]);
   const [bankCode,setBankCode] = useState("");
   const [banksErr,setBanksErr] = useState("");
@@ -2366,10 +2238,6 @@ const Wallet = ({ goTo, currency, userId, userName, withdrawalsDisabled=false })
     if (!userId || submitting) return;
     setSubmitting(true);
     setWithdrawError("");
-    // Debits the wallet and records the pending request as one step in the
-    // database — the balance is held the moment you ask, not later when an
-    // admin gets to it, so you can never request more than you actually have,
-    // even across two requests submitted close together.
     const { data: txnId, error } = await supabase.rpc("request_withdrawal", {
       p_amount: Number(amount),
       p_currency: cur.code,
@@ -2403,9 +2271,6 @@ const Wallet = ({ goTo, currency, userId, userName, withdrawalsDisabled=false })
     });
   };
 
-  // Top-ups now go through Bachs: the server creates a bank-transfer checkout
-  // (a fresh account number for this top-up only) and the wallet is credited
-  // automatically by the webhook once the money arrives.
   const finishTopup = async () => {
     if (!userId || submitting) return;
     const amt = Number(amount);
@@ -2422,7 +2287,6 @@ const Wallet = ({ goTo, currency, userId, userName, withdrawalsDisabled=false })
       setTopupError(msg);
       return;
     }
-    // Opens Bachs's page, which shows a fresh account number for this top-up only.
     window.location.href = data.checkout_url;
   };
 
@@ -2599,11 +2463,6 @@ const Wallet = ({ goTo, currency, userId, userName, withdrawalsDisabled=false })
     </div>
   );
 };
-// ── GAMES ──────────────────────────────────────────────────────────────────────
-// NOTE: Mystery Lobby below is still fully simulated — no real multiplayer
-// backend exists yet (no games/sessions table). Left as-is per the agreed
-// plan; revisit once that backend design is scoped out. (Quiz Clash below it
-// DOES use real Supabase tables/realtime — only Mystery Lobby is the mock.)
 const Games = ({ goTo, mysteryFrozen=false, quizFrozen=false, userId }) => (
   <div style={{minHeight:"100vh",background:"#fafaf8"}}>
     <AppNav goTo={goTo} active="games" userId={userId}/>
@@ -2641,11 +2500,6 @@ const Games = ({ goTo, mysteryFrozen=false, quizFrozen=false, userId }) => (
   </div>
 );
 
-// ── MYSTERY LOBBY (real-time, host-authored multiple-choice quiz) ─────────────
-// Host writes their own questions (4 options each, one marked correct, no
-// duplicate option text). Fixes the old fixed-category system where players
-// saw the same 4 questions every game. Options are shuffled once per session
-// at start time so the "correct" slot isn't always in the same place.
 const AVATAR_COLORS = ["#0e0e0e","#ff5c3a","#6366f1","#059669","#d97706","#ec4899"];
 
 const shuffleArr = (arr) => [...arr].sort(()=>Math.random()-0.5);
@@ -2658,17 +2512,12 @@ const getGuestToken = () => {
     if (!token) { token = "guest-" + Math.random().toString(36).slice(2) + Date.now(); localStorage.setItem("unmaskr_guest_token", token); }
     return token;
   } catch (e) {
-    // Some mobile/in-app browsers (private mode, embedded WhatsApp/Instagram
-    // browsers, etc.) block storage entirely and throw here. Fall back to a
-    // token that just lives for this page load instead of crashing the app.
     return "guest-" + Math.random().toString(36).slice(2) + Date.now();
   }
 };
 
 const EMPTY_QUESTION_DRAFT = { q:"", options:["","","",""], correctIndex:0 };
 
-// Shuffle each question's options once, keeping correctIndex pointing at the
-// right (now-moved) option — locked in for the whole game session.
 const shuffleQuestionOptions = (questions) => questions.map(item => {
   const correctText = item.options[item.correctIndex];
   const shuffled = shuffleArr(item.options);
@@ -2685,14 +2534,12 @@ const GameLobby = ({ goTo, frozen=false, joinCode, userId, userName }) => {
   const [error,setError] = useState("");
   const [loading,setLoading] = useState(false);
 
-  // ── Question builder state (host, setup phase) ──────────────────────────
   const [questions,setQuestions] = useState([]);
   const [showQForm,setShowQForm] = useState(false);
   const [editingIdx,setEditingIdx] = useState(null);
   const [qDraft,setQDraft] = useState(EMPTY_QUESTION_DRAFT);
   const [qError,setQError] = useState("");
 
-  // ── Playing state ────────────────────────────────────────────────────────
   const [myQuestions,setMyQuestions] = useState([]);
   const [qIndex,setQIndex] = useState(0);
   const [myScore,setMyScore] = useState(0);
@@ -2719,7 +2566,6 @@ const GameLobby = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     else if (data.status === "finished") setPhase("result");
   };
 
-  // Realtime: keep players list and session state in sync across every device in the lobby
   useEffect(() => {
     if (!session?.id) return;
     const channel = supabase.channel(`mystery-${session.id}`)
@@ -2736,7 +2582,6 @@ const GameLobby = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     return () => { supabase.removeChannel(channel); };
   }, [session?.id]);
 
-  // ── Question builder logic ───────────────────────────────────────────────
   const openAddQuestion = () => { setQDraft({ q:"", options:["","","",""], correctIndex:0 }); setEditingIdx(null); setQError(""); setShowQForm(true); };
   const openEditQuestion = (idx) => { setQDraft({ ...questions[idx], options:[...questions[idx].options] }); setEditingIdx(idx); setQError(""); setShowQForm(true); };
   const closeQForm = () => { setShowQForm(false); setQError(""); };
@@ -2755,7 +2600,6 @@ const GameLobby = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     setShowQForm(false); setQError("");
   };
 
-  // ── Lobby actions ────────────────────────────────────────────────────────
   const createLobby = async () => {
     const name = userName || guestName.trim();
     if (!name) { setError("Enter your name"); return; }
@@ -2825,7 +2669,6 @@ const GameLobby = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     setPhase("result");
   };
 
-  // Poll for other players finishing while I wait
   useEffect(() => {
     if (phase !== "waiting-others" || !session) return;
     const interval = setInterval(async () => {
@@ -2851,7 +2694,6 @@ const GameLobby = ({ goTo, frozen=false, joinCode, userId, userName }) => {
 
   const shareLink = `${window.location.origin}/join/${session?.lobby_code}`;
 
-  // ── JOIN screen (arrived via a shared link) ──────────────────────────────
   if (phase==="join") return (
     <div style={{minHeight:"100vh",background:"#fafaf8",display:"flex",alignItems:"center",justifyContent:"center",padding:"40px 24px"}}>
       <div className="popIn" style={{width:"100%",maxWidth:400,textAlign:"center"}}>
@@ -2872,7 +2714,6 @@ const GameLobby = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     </div>
   );
 
-  // ── SETUP screen (host writes the questions for this game) ───────────────
   if (phase==="setup") return (
     <div style={{minHeight:"100vh",background:"#fafaf8"}}>
       <div style={{padding:"20px 28px",display:"flex",alignItems:"center",gap:16,borderBottom:"1px solid rgba(0,0,0,0.07)"}}>
@@ -2958,7 +2799,6 @@ const GameLobby = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     </div>
   );
 
-  // ── LOBBY room (waiting for players, real-time list) ─────────────────────
   if (phase==="lobby" && session) {
     const isHost = myPlayer?.is_host;
     return (
@@ -2996,7 +2836,6 @@ const GameLobby = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     );
   }
 
-  // ── PLAYING (self-paced, everyone answers the same host-written questions) ─
   const currentQ = myQuestions[qIndex];
   if (phase==="playing" && currentQ) return (
     <div style={{minHeight:"100vh",background:"#fafaf8"}}>
@@ -3030,7 +2869,6 @@ const GameLobby = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     </div>
   );
 
-  // ── WAITING for other players to finish ──────────────────────────────────
   if (phase==="waiting-others") return (
     <div style={{minHeight:"100vh",background:"#fafaf8",display:"flex",alignItems:"center",justifyContent:"center",padding:"40px 24px",textAlign:"center"}}>
       <div style={{maxWidth:380}}>
@@ -3041,7 +2879,6 @@ const GameLobby = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     </div>
   );
 
-  // ── RESULT ─────────────────────────────────────────────────────────────
   const sorted = [...players].sort((a,b)=>(b.score||0)-(a.score||0));
   return (
     <div style={{minHeight:"100vh",background:"#fafaf8",display:"flex",alignItems:"center",justifyContent:"center",padding:"40px 24px",textAlign:"center"}}>
@@ -3063,7 +2900,6 @@ const GameLobby = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     </div>
   );
 };
-// ── STAKE & WIN (still simulated) ──────────────────────────────────────────────
 const makeStakeLobbyCode = () => "STAKE-"+Math.floor(1000+Math.random()*9000);
 
 const makeQuizLobbyCode = () => "QUIZ-"+Math.floor(1000+Math.random()*9000);
@@ -3174,10 +3010,6 @@ const GameQuiz = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     setPhase("playing");
   };
 
-  // Questions come in two shapes now: the older {q, a:boolean, f} True/False
-  // ones, and newer {q, options:[4 strings], correctIndex, f} multiple-choice
-  // ones — detected by whether `options` is present, so both can sit in the
-  // same question pool without either format needing to change.
   const submitAnswer = async (myAnswer) => {
     const q = myQuestions[qIndex];
     const isMC = Array.isArray(q?.options);
@@ -3202,10 +3034,6 @@ const GameQuiz = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     }
   };
 
-  // Marks the session finished exactly once, no matter how many players'
-  // phones call this at the same moment — see settle_stake_game in the
-  // database. Since this session's stake_amount is always 0 now, its payout
-  // step is a no-op; only the "mark finished, exactly once" part matters here.
   const finishGame = async () => {
     await supabase.rpc("settle_stake_game", { p_session_id: session.id });
     fetchPlayers(session.id);
@@ -3235,7 +3063,6 @@ const GameQuiz = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     </div>
   );
 
-  // Tie-breaker: a tied player opens a fresh 5-question lobby for the tied players only.
   const startRematch = async () => {
     if (rematching || !myPlayer) return;
     setRematching(true); setError("");
@@ -3264,7 +3091,6 @@ const GameQuiz = ({ goTo, frozen=false, joinCode, userId, userName }) => {
 
   const shareLink = `${window.location.origin}/join-quiz/${session?.lobby_code}`;
 
-  // ── JOIN (arrived via link) ──────────────────────────────────────────
   if (phase==="join") return (
     <div style={{minHeight:"100vh",background:"#0e0e0e",display:"flex",alignItems:"center",justifyContent:"center",padding:"40px 24px"}}>
       <div className="popIn" style={{width:"100%",maxWidth:400,textAlign:"center"}}>
@@ -3283,7 +3109,6 @@ const GameQuiz = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     </div>
   );
 
-  // ── SETUP (host configures the game) ─────────────────────────────────
   if (phase==="setup") return (
     <div style={{minHeight:"100vh",background:"#fafaf8"}}>
       <div style={{padding:"20px 28px",display:"flex",alignItems:"center",gap:16,borderBottom:"1px solid rgba(0,0,0,0.07)"}}>
@@ -3344,7 +3169,6 @@ const GameQuiz = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     </div>
   );
 
-  // ── LOBBY (real-time waiting room) ───────────────────────────────────
   if (phase==="lobby") {
     const isHost = myPlayer?.is_host;
     return (
@@ -3386,7 +3210,6 @@ const GameQuiz = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     );
   }
 
-  // ── PLAYING ───────────────────────────────────────────────────────────
   const currentQ = myQuestions[qIndex];
   if (phase==="playing" && currentQ) return (
     <div style={{minHeight:"100vh",background:"#fafaf8"}}>
@@ -3433,7 +3256,6 @@ const GameQuiz = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     </div>
   );
 
-  // ── WAITING for other players to finish ──────────────────────────────
   if (phase==="waiting-others") return (
     <div style={{minHeight:"100vh",background:"#fafaf8",display:"flex",alignItems:"center",justifyContent:"center",padding:"40px 24px",textAlign:"center"}}>
       <div style={{maxWidth:380}}>
@@ -3444,7 +3266,6 @@ const GameQuiz = ({ goTo, frozen=false, joinCode, userId, userName }) => {
     </div>
   );
 
-  // ── RESULT — plain leaderboard, no money language anywhere ───────────
   if (phase==="result") {
     const sorted = [...players].sort((a,b)=>(b.score||0)-(a.score||0));
     const top = sorted[0]?.score||0;
@@ -3497,7 +3318,6 @@ const GameQuiz = ({ goTo, frozen=false, joinCode, userId, userName }) => {
   return null;
 };
 
-// ── CUSTOMIZATION ──────────────────────────────────────────────────────────────
 const Customization = ({ goTo, customization, setCustomization, userId }) => {
   const [local,setLocal] = useState(customization);
   const [saving,setSaving] = useState(false);
@@ -3593,7 +3413,6 @@ const ChangePassword = ({ profile, onBack }) => {
   );
 };
 
-// ── SETTINGS ───────────────────────────────────────────────────────────────────
 const Settings = ({ goTo, customization, setCustomization, currency, profile, userId, onLogout }) => {
   const cur = currency || CURRENCIES.NG;
   const [sec,setSec] = useState(null);
@@ -3611,7 +3430,7 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
   const [uploadingPhoto,setUploadingPhoto] = useState(false);
   const [photoErr,setPhotoErr] = useState("");
   const fileInputRef = useRef(null);
-  const [acceptMsgs,setAcceptMsgs] = useState(null);   // null until loaded
+  const [acceptMsgs,setAcceptMsgs] = useState(null);
   const [switchErr,setSwitchErr] = useState("");
   useEffect(() => {
     if (!userId) return;
@@ -3648,7 +3467,6 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
   const [deleting,setDeleting] = useState(false);
   const [deleteErr,setDeleteErr] = useState("");
 
-  // Permanently deletes the account's personal data (money records are kept, as the law requires)
   const deleteAccount = async () => {
     const typed = window.prompt("This permanently deletes your Unmaskr account and personal details. Your wallet must be empty, and money records are kept as the law requires.\n\nType DELETE to confirm.");
     if (typed !== "DELETE") return;
@@ -3656,7 +3474,7 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
     try {
       const { data: files } = await supabase.storage.from("avatars").list(userId);
       if (files && files.length) await supabase.storage.from("avatars").remove(files.map(f=>`${userId}/${f.name}`));
-    } catch (e) { /* best effort */ }
+    } catch (e) { }
     const { error } = await supabase.rpc("delete_my_account");
     setDeleting(false);
     if (error) {
@@ -3813,7 +3631,6 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
     </SubPage>
   );
 
-
   if(sec==="contact") return (
     <SubPage title="Contact Support" onBack={()=>setSec(null)}>
       <div style={{textAlign:"center",marginBottom:32}}>
@@ -3940,7 +3757,6 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
     </div>
   );
 };
-// ── HELP ───────────────────────────────────────────────────────────────────────
 const GUIDE = [
   ["Create your account","Tap Sign up and pick a username. We only ask for your full name when you first withdraw."],
   ["Share your link","Copy it from your inbox and post it on your WhatsApp status, Instagram or anywhere friends will see it."],
@@ -4015,7 +3831,6 @@ const Help = ({ goTo, userId }) => {
   );
 };
 
-// Home screen icon: points the page at our manifest and icon
 const setHomeIcon = () => {
   document.querySelectorAll('link[rel="manifest"],link[rel="apple-touch-icon"]').forEach(l=>l.remove());
   [["manifest","/unmaskr.webmanifest"],["apple-touch-icon","/apple-touch-icon.png"]].forEach(([rel,href])=>{
@@ -4024,7 +3839,6 @@ const setHomeIcon = () => {
 };
 setHomeIcon();
 
-// ── APP ROUTER ─────────────────────────────────────────────────────────────────
 const calcAge = (dobStr) => {
   if(!dobStr) return null;
   const dob = new Date(dobStr);
@@ -4036,21 +3850,17 @@ const calcAge = (dobStr) => {
   return age;
 };
 
-// Screens that are NOT usernames — anything else in the URL path is treated
-// as someone's username and routes straight to the send-message page.
 const RESERVED_PATHS = ["landing","signup","login","forgot","terms","inbox","send","stats","wallet","games","game-lobby","game-quiz","settings","customization","join","join-quiz","privacy","gifts","gift","help"];
 
 const getInitialRouteFromURL = () => {
-  const path = window.location.pathname.replace(/^\/+|\/+$/g, ""); // strip leading/trailing slashes
+  const path = window.location.pathname.replace(/^\/+|\/+$/g, "");
   if (!path) return { screen: "landing", params: {} };
   const parts = path.split("/");
   const segment = parts[0];
-  // Game invite links: /join/CODE (Mystery Lobby) and /join-quiz/CODE (Quiz Clash)
   if (segment === "join" && parts[1]) return { screen: "game-lobby", params: { joinCode: parts[1] } };
   if (segment === "join-quiz" && parts[1]) return { screen: "game-quiz", params: { joinCode: parts[1] } };
   if (segment === "gift" && parts[1]) return { screen: "gift-send", params: { code: parts[1] } };
   if (RESERVED_PATHS.includes(segment)) return { screen: segment, params: {} };
-  // Anything else (e.g. "/temi") is treated as a username send-link
   return { screen: "send", params: { username: segment } };
 };
 
@@ -4065,7 +3875,6 @@ export default function App() {
   const [suspendedNotice,setSuspendedNotice] = useState(false);
   const [platformSettings,setPlatformSettings] = useState(null);
 
-  // Browser back/forward buttons follow the app's own history
   useEffect(() => {
     const onPop = () => { const r = getInitialRouteFromURL(); setScreen(r.screen); setParams(r.params); window.scrollTo(0,0); };
     window.addEventListener("popstate", onPop);
@@ -4087,7 +3896,6 @@ export default function App() {
     setScreen(s);
     setParams(p);
     window.scrollTo(0,0);
-    // Keep the address bar in sync so links stay shareable/refreshable
     const path = s==="landing" ? "/" : s==="send" && p.username ? `/${p.username}` : s==="gift-send" && p.code ? `/gift/${p.code}` : `/${s}`;
     window.history.pushState({}, "", path);
   };
@@ -4103,15 +3911,12 @@ export default function App() {
     }
     if (data) {
       if (data.status === "suspended") {
-        // Suspended accounts are signed out immediately, not let into the app.
         await supabase.auth.signOut();
         setProfile(null);
         setSuspendedNotice(true);
         return;
       }
       setProfile(data);
-      // Reflect the owner's saved send-page theme in this session too, so
-      // their own "Preview" matches what visitors to their link actually see.
       if (data.theme || data.bg_color) setCustomization({ theme: data.theme || "classic", bgColor: data.bg_color || "" });
     }
   };
@@ -4124,22 +3929,16 @@ export default function App() {
   useEffect(() => {
     fetchPlatformSettings();
 
-    // Safety timeout: some mobile networks can leave this request hanging
-    // indefinitely instead of erroring out. Don't let the whole app get stuck
-    // on the loading screen forever waiting for it — move on after 6 seconds
-    // regardless. Worst case, the user just has to log in again.
     let settled = false;
     const timeout = setTimeout(() => { if (!settled) { settled = true; setCheckingSession(false); } }, 6000);
 
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (settled) return; // timeout already fired, don't override later
+      if (settled) return;
       settled = true;
       clearTimeout(timeout);
       setSession(session);
       if (session?.user) {
         fetchProfile(session.user.id);
-        // Only redirect to inbox if we're not already on a direct send-link —
-        // someone with an account clicking a friend's link should still see it.
         setScreen(s => (s==="landing") ? "inbox" : s);
       }
       setCheckingSession(false);
@@ -4159,11 +3958,6 @@ export default function App() {
     return () => { clearTimeout(timeout); listener.subscription.unsubscribe(); };
   }, []);
 
-  // Presence: mark this tab as "online" on a shared channel while the app is
-  // open, so the admin dashboard can show a real active-users count instead
-  // of a hardcoded number. Works for logged-in users and anonymous visitors.
-  // This is a "nice to have" feature — wrapped so it can never take the rest
-  // of the app down if a browser blocks storage or the realtime connection.
   useEffect(() => {
     let channel;
     try {
@@ -4172,14 +3966,12 @@ export default function App() {
       channel.subscribe(async (status) => {
         try {
           if (status === "SUBSCRIBED") await channel.track({ online_at: new Date().toISOString() });
-        } catch (e) { /* non-critical, ignore */ }
+        } catch (e) { }
       });
-    } catch (e) { /* non-critical, ignore */ }
+    } catch (e) { }
     return () => { if (channel) supabase.removeChannel(channel); };
   }, [session?.user?.id]);
 
-  // Applies immediately after signup so currency/age-gating don't wait on the
-  // profile re-fetch — real profile data arrives right after via onAuthStateChange.
   const onSignupComplete = (form) => {
     setProfile(p => ({ ...(p||{}), country: form.country, dob: form.dob, name: form.name, username: form.username, gender: form.gender, email: form.email }));
   };
@@ -4215,8 +4007,6 @@ export default function App() {
     </>
   );
 
-  // Maintenance mode blocks everyone except someone already mid-checkout on a
-  // send page (so an in-progress anonymous message isn't abruptly interrupted).
   if (platformSettings?.maintenance_mode && screen !== "send") return (
     <>
       <GlobalStyles/>
