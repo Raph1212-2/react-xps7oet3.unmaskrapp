@@ -506,7 +506,7 @@ Unmaskr is an entertainment platform. It is not a bank, a payment institution or
 3.5 We may ask you to confirm your age or identity at any time, and we may suspend an account until you do.
 
 4. YOUR ACCOUNT
-4.1 When you sign up, use your real full name. We use that name to process withdrawals (see section 9), so it must match the name on the bank account you withdraw to.
+4.1 Before your first withdrawal, you must add your real full name. We use that name to process withdrawals (see section 9), so it must match the name on the bank account you withdraw to.
 4.2 Keep your password secret. You are responsible for everything done through your account. Tell us straight away at support@unmaskr.site if you think someone else has used it.
 4.3 After you request your first withdrawal, the name and date of birth on your account are locked, because they are used to match your bank account and to create hints. If you need a correction, contact support.
 
@@ -1264,8 +1264,8 @@ const Signup = ({ goTo, onSignupComplete, signupsDisabled }) => {
         username: form.username,
         country: form.country,
         dob: form.dob,
-        gender: form.gender,
-        age_group: form.ageGroup,
+        gender: form.gender || "Prefer not to say",
+        age_group: (a => a<=18?"16–18":a<=21?"19–21":a<=26?"22–26":a<=30?"27–30":"31 and above")(calcAge(form.dob)),
         email: form.email,
       });
     if (profileError) return profileError;
@@ -1371,85 +1371,24 @@ const Signup = ({ goTo, onSignupComplete, signupsDisabled }) => {
       </div>
       <div style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",padding:"40px 24px"}}>
         <div className="popIn" style={{width:"100%",maxWidth:440}}>
-          <div style={{display:"flex",gap:6,marginBottom:36}}>{[1,2,3].map(n=><div key={n} style={{flex:1,height:4,borderRadius:2,background:step>=n?"#0e0e0e":"#e0e0e0",transition:"background 0.3s"}}/>)}</div>
-
-          {step===1 && <>
-            <h1 className="syne" style={{fontSize:"1.9rem",fontWeight:800,letterSpacing:"-0.02em",marginBottom:8}}>Create your account</h1>
-            <p style={{color:"#5f5f5f",fontSize:"0.9rem",marginBottom:20,fontWeight:300}}>Get your anonymous message link in seconds.</p>
-            <div style={{background:"#f0f9ff",border:"1px solid #bae6fd",borderRadius:12,padding:"14px 16px",marginBottom:20,fontSize:"0.82rem",color:"#0369a1",lineHeight:1.7,display:"flex",gap:10,alignItems:"flex-start"}}>
-              <Icons.info s={16} c="#0369a1" style={{flexShrink:0,marginTop:2}}/>
-              <span><strong>How we use your data:</strong> Your name and email are used only for your account. Gender, birth month, and age group generate anonymous hints only. We never sell your data and your wallet balance never expires.</span>
-            </div>
-            <div style={{display:"flex",flexDirection:"column",gap:14}}>
-              <div>
-                <Inp placeholder="Your full name" value={form.name} onChange={upd("name")}/>
-                <p style={{fontSize:"0.78rem",color:"#6b6b6b",marginTop:6,lineHeight:1.5}}>Use your real full name — it's used to match your bank account when you withdraw.</p>
-              </div>
-              <Inp placeholder="Email address" type="email" value={form.email} onChange={upd("email")}/>
-              <div>
-                <Inp placeholder="Password" type="password" value={form.password} onChange={e=>{upd("password")(e);setPwErr(validatePw(e.target.value));}}/>
-                <p style={{fontSize:"0.78rem",color:pwErr?"#ef4444":"#aaa",marginTop:6}}>
-                  {pwErr || "Min. 8 characters, include at least one number or symbol"}
-                </p>
-              </div>
-              <div>
-                <label style={{fontSize:"0.8rem",fontWeight:600,color:"#6b6b6b",letterSpacing:"0.06em",textTransform:"uppercase",display:"block",marginBottom:10}}>Your country</label>
-                <select value={form.country} onChange={upd("country")} style={{width:"100%",padding:"14px 18px",borderRadius:14,border:"1.5px solid rgba(0,0,0,0.12)",background:"#fafaf8",fontSize:"0.95rem",cursor:"pointer"}}>
-                  {COUNTRIES.map(c=><option key={c.code} value={c.code}>{c.flag} {c.name}</option>)}
-                </select>
-              </div>
-            </div>
-            <Btn onClick={()=>setStep(2)} style={{width:"100%",marginTop:20,padding:"15px"}} disabled={!form.name||!form.email||!form.password||!!validatePw(form.password)}>Continue</Btn>
-          </>}
-
-          {step===2 && <>
-            <h1 className="syne" style={{fontSize:"1.9rem",fontWeight:800,letterSpacing:"-0.02em",marginBottom:8}}>A little about you</h1>
-            <p style={{color:"#5f5f5f",fontSize:"0.9rem",marginBottom:28,fontWeight:300}}>Only general info is ever shown in hints — never your identity.</p>
-            <div style={{display:"flex",flexDirection:"column",gap:16}}>
-              <div>
-                <label style={{fontSize:"0.8rem",fontWeight:600,color:"#6b6b6b",letterSpacing:"0.06em",textTransform:"uppercase",display:"block",marginBottom:10}}>Your gender</label>
-                <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-                  {["Male","Female","Non-binary","Prefer not to say"].map(g=>(
-                    <button key={g} onClick={()=>setForm(f=>({...f,gender:g}))} style={{padding:"9px 14px",borderRadius:50,fontSize:"0.8rem",border:`1.5px solid ${form.gender===g?"#0e0e0e":"rgba(0,0,0,0.1)"}`,background:form.gender===g?"#0e0e0e":"white",color:form.gender===g?"white":"#555",cursor:"pointer",transition:"all 0.2s"}}>{g}</button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label style={{fontSize:"0.8rem",fontWeight:600,color:"#6b6b6b",letterSpacing:"0.06em",textTransform:"uppercase",display:"block",marginBottom:10}}>Age group</label>
-                <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-                  {ageGroups.map(a=>(
-                    <button key={a} onClick={()=>setForm(f=>({...f,ageGroup:a}))} style={{padding:"9px 14px",borderRadius:50,fontSize:"0.8rem",border:`1.5px solid ${form.ageGroup===a?"#0e0e0e":"rgba(0,0,0,0.1)"}`,background:form.ageGroup===a?"#0e0e0e":"white",color:form.ageGroup===a?"white":"#555",cursor:"pointer",transition:"all 0.2s"}}>{a}</button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label style={{fontSize:"0.8rem",fontWeight:600,color:"#6b6b6b",letterSpacing:"0.06em",textTransform:"uppercase",display:"block",marginBottom:10}}>Date of birth</label>
-                <Inp type="date" value={form.dob} onChange={upd("dob")}/>
-              </div>
-              <label style={{display:"flex",alignItems:"flex-start",gap:10,cursor:"pointer",padding:"12px 14px",background:"#f8f8f6",borderRadius:10}}>
-                <input type="checkbox" checked={form.dobConfirmed} onChange={e=>setForm(f=>({...f,dobConfirmed:e.target.checked}))} style={{marginTop:2,width:16,height:16,flexShrink:0}}/>
-                <span style={{fontSize:"0.82rem",color:"#666",lineHeight:1.6}}>I confirm my date of birth is correct and I am at least 16 years old.</span>
-              </label>
-              <div style={{background:"#fff8f0",border:"1px solid rgba(255,92,58,0.18)",borderRadius:12,padding:"12px 14px",fontSize:"0.8rem",color:"#666",lineHeight:1.6,display:"flex",gap:8}}>
-                <Icons.info s={14} c="#f97316"/><span>Your full name, age and birth month are used to process your withdrawals. After your first withdrawal request, your name and date of birth can't be changed.</span>
-              </div>
-            </div>
-            <Btn onClick={()=>setStep(3)} style={{width:"100%",marginTop:24,padding:"15px"}} disabled={!form.gender||!form.dob||!form.ageGroup||!form.dobConfirmed}>Continue</Btn>
-            <div style={{textAlign:"center",marginTop:14}}><span style={{fontSize:"0.85rem",color:"#6b6b6b",cursor:"pointer"}} onClick={()=>setStep(1)}>← Back</span></div>
-          </>}
-
-          {step===3 && <>
-            <h1 className="syne" style={{fontSize:"1.9rem",fontWeight:800,letterSpacing:"-0.02em",marginBottom:8}}>Pick your username</h1>
-            <p style={{color:"#5f5f5f",fontSize:"0.9rem",marginBottom:32,fontWeight:300}}>This becomes your unique Unmaskr link. Letters, numbers and underscores only.</p>
-            <div style={{position:"relative"}}>
-              <div style={{position:"absolute",left:18,top:"50%",transform:"translateY(-50%)",fontSize:"0.9rem",color:"#6b6b6b",pointerEvents:"none"}}>unmaskr.site/</div>
-              <Inp placeholder="yourname" value={form.username} onChange={e=>setForm(f=>({...f,username:e.target.value.toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,20)}))} style={{paddingLeft:130}}/>
-            </div>
+          <h1 className="syne" style={{fontSize:"1.9rem",fontWeight:800,letterSpacing:"-0.02em",marginBottom:8}}>Get your link</h1>
+          <p style={{color:"#5f5f5f",fontSize:"0.9rem",marginBottom:24,fontWeight:300}}>Share it and read anonymous messages.</p>
+          <div style={{display:"flex",flexDirection:"column",gap:14}}>
+            <Inp placeholder="Username" value={form.username} onChange={e=>setForm(f=>({...f,username:e.target.value.toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,20)}))}/>
             {form.username && (()=>{ const ok=unameStatus==="ok", bad=["short","taken","reserved"].includes(unameStatus); const msg={short:"Use at least 3 characters.",taken:"That username is taken. Try another.",reserved:"That username isn't available.",checking:"Checking...",error:"Couldn't check right now. You can still continue.",ok:`unmaskr.site/${form.username} is available!`}[unameStatus]; return <div style={{marginTop:10,padding:"10px 14px",background:ok?"#f0fff4":bad?"#fff5f5":"#f8f8f6",border:`1px solid ${ok?"#86efac":bad?"#fca5a5":"rgba(0,0,0,0.08)"}`,borderRadius:10,fontSize:"0.83rem",color:ok?"#166534":bad?"#b91c1c":"#666",display:"flex",alignItems:"center",gap:8}}>{ok&&<Icons.check s={14} c="#16a34a"/>}{msg}</div>; })()}
-            <Btn onClick={handleSignup} style={{width:"100%",marginTop:20,padding:"15px"}} disabled={!(unameStatus==="ok"||unameStatus==="error")||loading}>{loading?"Creating your account...":"Create my link"}</Btn>
-{signupError && <p role="alert" style={{color:"#ef4444",fontSize:"0.82rem",marginTop:10,textAlign:"center"}}>{signupError}</p>}
-            <div style={{textAlign:"center",marginTop:14}}><span style={{fontSize:"0.85rem",color:"#6b6b6b",cursor:"pointer"}} onClick={()=>setStep(2)}>← Back</span></div>
-          </>}
+            <Inp placeholder="Email address" type="email" value={form.email} onChange={upd("email")}/>
+            <div>
+              <Inp placeholder="Password" type="password" value={form.password} onChange={e=>{upd("password")(e);setPwErr(validatePw(e.target.value));}}/>
+              <p style={{fontSize:"0.78rem",color:pwErr?"#ef4444":"#6b6b6b",marginTop:6}}>{pwErr || "At least 8 characters, with a number or symbol"}</p>
+            </div>
+            <div>
+              <label style={{fontSize:"0.8rem",fontWeight:600,color:"#6b6b6b",display:"block",marginBottom:8}}>Date of birth</label>
+              <Inp type="date" value={form.dob} onChange={upd("dob")}/>
+              <p style={{fontSize:"0.78rem",color:form.dob&&calcAge(form.dob)<16?"#ef4444":"#6b6b6b",marginTop:6}}>You must be 16 or older.</p>
+            </div>
+          </div>
+          <Btn onClick={handleSignup} style={{width:"100%",marginTop:20,padding:"15px",justifyContent:"center"}} disabled={!(unameStatus==="ok"||unameStatus==="error")||!form.email||!form.password||!!validatePw(form.password)||!(calcAge(form.dob)>=16)||loading}>{loading?"Creating your account...":"Create my link"}</Btn>
+          {signupError && <p role="alert" style={{color:"#ef4444",fontSize:"0.82rem",marginTop:10,textAlign:"center"}}>{signupError}</p>}
 
           <p style={{textAlign:"center",marginTop:24,fontSize:"0.78rem",color:"#6b6b6b",lineHeight:1.6}}>By signing up you agree to our <span style={{textDecoration:"underline",cursor:"pointer"}} onClick={()=>goTo("terms")}>Terms of Service</span> and <span style={{textDecoration:"underline",cursor:"pointer"}} onClick={()=>goTo("privacy")}>Privacy Policy</span></p>
         </div>
@@ -1810,7 +1749,7 @@ const Inbox = ({ goTo, currency, isMinor=false, userId, username="yourname", hin
         </div>
         <div className="fadeUp" role="button" tabIndex={0} aria-label="Open Gift Box" onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();goTo("gifts");}}} onClick={()=>goTo("gifts")} style={{background:"white",borderRadius:16,padding:"16px 18px",marginBottom:20,border:"1px solid rgba(0,0,0,0.08)",cursor:"pointer",display:"flex",alignItems:"center",gap:14}}>
   <div style={{width:40,height:40,borderRadius:"50%",background:"#ff5c3a",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Icons.star s={18} c="white"/></div>
-  <div style={{flex:1}}><p style={{fontWeight:600,fontSize:"0.92rem",marginBottom:2}}>Gift Box</p><p style={{fontSize:"0.78rem",color:"#5f5f5f"}}>Collect messages that stay locked until Christmas</p></div>
+  <div style={{flex:1}}><p style={{fontWeight:600,fontSize:"0.92rem",marginBottom:2}}>Gift Box</p><p style={{fontSize:"0.78rem",color:"#5f5f5f"}}>Messages stay locked until any day you choose</p></div>
   <Icons.chevron s={16} c="#ccc"/>
 </div>
         <div className="fadeUp1" style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:20}}>
@@ -2337,7 +2276,36 @@ const timeAgoLite = (iso) => {
   return `${Math.floor(hrs/24)}d ago`;
 };
 // ── WALLET ─────────────────────────────────────────────────────────────────────
+const WithdrawDetails = ({ userId, onSaved }) => {
+  const [name,setName] = useState("");
+  const [gender,setGender] = useState("");
+  const [saving,setSaving] = useState(false);
+  const [err,setErr] = useState("");
+  const save = async () => {
+    setSaving(true); setErr("");
+    const { data, error } = await supabase.from("profiles").update({ name: name.trim(), gender }).eq("id", userId).select("id");
+    setSaving(false);
+    if (error || !data?.length) { setErr("Couldn't save your details. Please try again."); return; }
+    onSaved({ name: name.trim(), gender });
+  };
+  return (
+    <div>
+      <h3 className="syne" style={{fontSize:"1.2rem",fontWeight:800,marginBottom:6}}>Before you withdraw</h3>
+      <p style={{fontSize:"0.85rem",color:"#5f5f5f",marginBottom:16,lineHeight:1.6}}>Enter your full name exactly as it is on your bank account. It's locked after your first withdrawal request.</p>
+      <Inp placeholder="Your full name" value={name} onChange={e=>setName(e.target.value)}/>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:14}}>
+        {["Male","Female","Non-binary","Prefer not to say"].map(g=>(
+          <button key={g} onClick={()=>setGender(g)} style={{padding:"9px 14px",borderRadius:50,fontSize:"0.8rem",border:"1.5px solid rgba(0,0,0,0.12)",background:gender===g?"#0e0e0e":"white",color:gender===g?"white":"#555",cursor:"pointer"}}>{g}</button>
+        ))}
+      </div>
+      <Btn onClick={save} style={{width:"100%",marginTop:20,padding:"15px",justifyContent:"center"}} disabled={name.trim().split(/\s+/).length<2||!gender||saving}>{saving?"Saving...":"Save and continue"}</Btn>
+      {err && <p role="alert" style={{color:"#ef4444",fontSize:"0.82rem",marginTop:10}}>{err}</p>}
+    </div>
+  );
+};
+
 const Wallet = ({ goTo, currency, userId, userName, withdrawalsDisabled=false }) => {
+  const { profile, onProfileSaved } = React.useContext(NavContext);
   const cur = currency || CURRENCIES.NG;
   const [tab,setTab] = useState("overview");
   const [amount,setAmount] = useState("");
@@ -2529,6 +2497,8 @@ const Wallet = ({ goTo, currency, userId, userName, withdrawalsDisabled=false })
                 <p style={{fontWeight:600,marginTop:12,marginBottom:6}}>Withdrawals paused</p>
                 <p style={{fontSize:"0.85rem",color:"#5f5f5f"}}>Withdrawals are temporarily unavailable. Check back soon.</p>
               </div>
+            ) : profile && !profile.name?.trim() ? (
+              <WithdrawDetails userId={userId} onSaved={onProfileSaved}/>
             ) : done?(
               <div style={{textAlign:"center",padding:"40px 0"}}>
                 <div style={{width:64,height:64,borderRadius:"50%",background:"#f0fff4",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 16px"}}>
@@ -3972,7 +3942,7 @@ const Settings = ({ goTo, customization, setCustomization, currency, profile, us
 };
 // ── HELP ───────────────────────────────────────────────────────────────────────
 const GUIDE = [
-  ["Create your account","Tap Sign up. Use your real full name, because it must match your bank account when you withdraw."],
+  ["Create your account","Tap Sign up and pick a username. We only ask for your full name when you first withdraw."],
   ["Share your link","Copy it from your inbox and post it on your WhatsApp status, Instagram or anywhere friends will see it."],
   ["Read your messages","Open a message to react, reply, share it as an image or report it."],
   ["Try a hint","Unlock a clue about who sent a message. Top up your wallet first."],
@@ -4284,7 +4254,7 @@ export default function App() {
   return (
     <>
       <GlobalStyles/>
-      <NavContext.Provider value={{ profile, onLogout: handleLogout }}>
+      <NavContext.Provider value={{ profile, onLogout: handleLogout, onProfileSaved: (p)=>setProfile(x=>({...x,...p})) }}>
         {screens[screen]||screens.landing}
       </NavContext.Provider>
     </>
