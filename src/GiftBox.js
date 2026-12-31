@@ -33,10 +33,35 @@ const nextDate = (month, day) => {
   return d;
 };
 
+const nthSunday = (year, month, n) => new Date(year, month, 1 + ((7 - new Date(year, month, 1).getDay()) % 7) + (n - 1) * 7);
+// Mothering Sunday is three weeks before Easter Sunday
+const motheringSunday = (y) => {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100;
+  const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, month - 1, day - 21);
+};
+const nextFrom = (fn) => {
+  const y = new Date().getFullYear();
+  const d = fn(y);
+  return d > new Date() ? d : fn(y + 1);
+};
 const PRESETS = {
   christmas: { label: "Christmas Day", title: "Christmas Gifts", date: () => nextDate(11, 25) },
   newyear: { label: "New Year's Day", title: "New Year Gifts", date: () => nextDate(0, 1) },
-  custom: { label: "Pick a date", title: "My Gift Box", date: null },
+  valentine: { label: "Valentine's Day", title: "Valentine Gifts", date: () => nextDate(1, 14) },
+  mothering: { label: "Mothering Sunday", title: "Mothering Sunday Gifts", date: () => nextFrom(motheringSunday) },
+  mothers: { label: "Mother's Day", title: "Mother's Day Gifts", date: () => nextFrom((y) => nthSunday(y, 4, 2)) },
+  children: { label: "Children's Day", title: "Children's Day Gifts", date: () => nextDate(4, 27) },
+  fathers: { label: "Father's Day", title: "Father's Day Gifts", date: () => nextFrom((y) => nthSunday(y, 5, 3)) },
+  girlfriends: { label: "Girlfriend's Day", title: "Girlfriend's Day Gifts", date: () => nextDate(7, 1) },
+  independence: { label: "Independence Day", title: "Independence Day Gifts", date: () => nextDate(9, 1) },
+  boyfriends: { label: "Boyfriend's Day", title: "Boyfriend's Day Gifts", date: () => nextDate(9, 3) },
+  birthday: { label: "My birthday", title: "Birthday Gifts", date: null },
+  graduation: { label: "My graduation", title: "Graduation Gifts", date: null },
+  custom: { label: "Other date", title: "My Gift Box", date: null },
 };
 
 const fmtDate = (iso) =>
@@ -103,7 +128,7 @@ export function GiftBoxScreen({ goTo, userId, ui }) {
 
   const create = async () => {
     setFormErr("");
-    const d = preset === "custom" ? new Date(custom) : PRESETS[preset].date();
+    const d = !PRESETS[preset].date ? new Date(custom) : PRESETS[preset].date();
     if (!d || isNaN(d.getTime())) { setFormErr("Pick a date and time."); return; }
     if (d.getTime() <= Date.now()) { setFormErr("That time has already passed."); return; }
     setSaving(true);
@@ -189,7 +214,7 @@ export function GiftBoxScreen({ goTo, userId, ui }) {
                 <button key={k} onClick={() => setPreset(k)} style={{ padding: "9px 14px", borderRadius: 50, fontSize: "0.82rem", border: `1.5px solid ${preset === k ? "#0e0e0e" : "rgba(0,0,0,0.1)"}`, background: preset === k ? "#0e0e0e" : "white", color: preset === k ? "white" : "#555", cursor: "pointer" }}>{p.label}</button>
               ))}
             </div>
-            {preset === "custom" && <Inp type="datetime-local" value={custom} onChange={(e) => setCustom(e.target.value)} style={{ marginBottom: 14 }} />}
+            {!PRESETS[preset].date && <Inp type="datetime-local" value={custom} onChange={(e) => setCustom(e.target.value)} style={{ marginBottom: 14 }} />}
             <label style={{ fontSize: "0.8rem", fontWeight: 600, color: "#aaa", textTransform: "uppercase", letterSpacing: "0.06em", display: "block", marginBottom: 10 }}>Name (optional)</label>
             <Inp placeholder={PRESETS[preset].title} value={title} onChange={(e) => setTitle(e.target.value.slice(0, 60))} />
             {formErr && <p style={{ color: "#ef4444", fontSize: "0.82rem", marginTop: 10 }}>{formErr}</p>}
